@@ -2261,7 +2261,7 @@ public class GojoJJKMod {
             if (now >= st.expireTick || owner == null || !owner.isAlive()) {
                 ACTIVE_PLAYER_SHRINES.remove(uid);
                 if (owner != null && owner.isAlive()) {
-                    applyCtBurnout(owner, 120);
+                    applyCtBurnout(owner);
                 }
                 continue;
             }
