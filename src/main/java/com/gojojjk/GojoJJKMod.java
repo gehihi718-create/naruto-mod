@@ -4778,10 +4778,10 @@ public class GojoJJKMod {
             }
             case MAKI -> {
                 // Supersonic Split Soul Katana Dash
-                Vec3 dir = target.position().subtract(mob.position()).normalize();
+                Vec3 makiDir = target.position().subtract(mob.position()).normalize();
                 sendVfx(level, GojoVfxRenderer.VFX_BEAM, mob.position().add(0, 1.0, 0), target.position().add(0, 1.0, 0), 0.3F, 0.3F, 0x22C55E, 0xFFFFFF, 10);
                 sendVfx(level, GojoVfxRenderer.VFX_SLASH, target.position().add(0, 1.1, 0), new Vec3(RANDOM.nextDouble() * Math.PI * 2.0, 0.3, 0), 1.8F, 4.4F, 0x22C55E, 0xFFFFFF, 12);
-                mob.setDeltaMovement(dir.x * 1.45, 0.25, dir.z * 1.45);
+                mob.setDeltaMovement(makiDir.x * 1.45, 0.25, makiDir.z * 1.45);
                 mob.hurtMarked = true;
                 target.hurt(level.damageSources().magic(), 12.0F);
                 level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.15F, 1.4F);
