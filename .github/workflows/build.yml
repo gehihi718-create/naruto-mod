@@ -1,0 +1,28 @@
+name: Build Naruto Mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Setup Forge MDK 1.20.1
+        env:
+          VER: "1.20.1-47.4.32"
+        run: |
+          curl -L -o mdk.zip "https://minecraftforge.net{VER}/forge-${VER}-mdk.zip"
+          unzip -q mdk.zip -d mdk_temp
+          rm -rf mdk_temp/src/main/java/*
+          cp -r src/main/java/* mdk_temp/src/main/java/
+          sed -i 's/modId="examplemod"/modId="narutomod"/g' mdk_temp/src/main/resources/META-INF/mods.toml
+          sed -i 's/displayName="Example Mod"/displayName="Naruto Shinobi Mod"/g' mdk_temp/src/main/resources/META-INF/mods.toml
+      - name: Build Jar
+        working-directory: mdk_temp
+        run: chmod +x gradlew && ./gradlew build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NarutoMod-1.20.1
+          path: mdk_temp/build/libs/*.jar
