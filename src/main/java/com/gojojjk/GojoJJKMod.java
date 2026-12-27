@@ -144,10 +144,10 @@ import java.util.function.Supplier;
 public class GojoJJKMod {
 
     public static final String MODID = "gojojjk";
-    private static final String PROTOCOL_VERSION = "100";
+    private static final String PROTOCOL_VERSION = "110";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "hud_sync_v100"),
+            new ResourceLocation(MODID, "hud_sync_v110"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -228,6 +228,7 @@ public class GojoJJKMod {
     private static final String SKILL_PRISON_REALM = "prison_realm";
     private static final String SKILL_SUKUNA_FINGER = "sukuna_finger";
     private static final String SKILL_CURSED_CHEST = "special_grade_chest";
+    private static final String SKILL_CURSED_ELIXIR = "cursed_elixir";
     private static final String ITEM_BLINDFOLD_ID = "gojo_blindfold";
 
     // Mã phím tắt Client -> Server
@@ -267,6 +268,7 @@ public class GojoJJKMod {
     static final int FLAG_MAGNET_OFF = 1 << 20;
     static final int FLAG_YUTA_FORM = 1 << 21;
     static final int FLAG_RIKA_RING = 1 << 22;
+    static final int FLAG_TOJI_FORM = 1 << 23;
 
     // Mã Cutscene Anime Letterbox (Client 2D - 0% lag)
     private static final int CUTSCENE_NONE = 0;
@@ -281,6 +283,8 @@ public class GojoJJKMod {
     private static final int CUTSCENE_BEAM_CLASH_WIN = 9;
     private static final int CUTSCENE_LOVE_BEAM = 10;
     private static final int CUTSCENE_YUTA_DOMAIN = 11;
+    private static final int CUTSCENE_TOJI_CHAIN = 12;
+    private static final int CUTSCENE_TOJI_HEAVEN = 13;
 
     // Cờ blockupdate tránh stall Light Engine khi dựng/phá Lãnh Địa
     private static final int DOMAIN_BLOCK_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -544,6 +548,11 @@ public class GojoJJKMod {
                     "§dNhẫn Đính Ước Rika - Chú Cụ Đặc Cấp",
                     "§7Cầm ở §eTay Phụ (Offhand)§7: +25% Sát thương Thuật Thức & Hào quang vàng-hồng!",
                     "§7Chế tạo bằng Mảnh Chú Lực + Thỏi Vàng + Thạch Anh Tím."));
+    public static final RegistryObject<Item> REG_CURSED_ELIXIR = ITEMS.register("cursed_elixir",
+            () -> new GojoSkillItem(SKILL_CURSED_ELIXIR, false,
+                    "§bThánh Thủy Chú Lực - Hồi Phục Tức Thời",
+                    "§7Chuột phải: Hồi đầy §a100% Máu & CE§7, xóa §cCT Burnout§7!",
+                    "§7Tặng Hồi Phục II + Hấp Thụ II (45s) • Ghép từ 2 Mảnh + Chai Thủy Tinh."));
 
     // Tab sáng tạo chứa toàn bộ 32 vật phẩm JJK v8.0.0 HD
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
@@ -585,6 +594,7 @@ public class GojoJJKMod {
                         output.accept(createGojoItem(SKILL_DOMAIN));
                         output.accept(new ItemStack(REG_MAHORAGA_WHEEL.get()));
                         output.accept(new ItemStack(REG_RIKA_RING.get()));
+                        output.accept(new ItemStack(REG_CURSED_ELIXIR.get()));
                         output.accept(new ItemStack(REG_SUKUNA_FINGER.get()));
                         output.accept(new ItemStack(REG_CURSED_CHEST.get()));
                     })
@@ -682,7 +692,8 @@ public class GojoJJKMod {
 
         public GojoSkillItem(String skillId, boolean foil, String... tooltipLines) {
             super(new Item.Properties().stacksTo(
-                    SKILL_SUKUNA_FINGER.equals(skillId) ? 20 : (SKILL_CURSED_CHEST.equals(skillId) ? 16 : 1)
+                    SKILL_SUKUNA_FINGER.equals(skillId) ? 20
+                            : ((SKILL_CURSED_CHEST.equals(skillId) || SKILL_CURSED_ELIXIR.equals(skillId)) ? 16 : 1)
             ).fireResistant());
             this.skillId = skillId;
             this.foil = foil;
@@ -809,6 +820,7 @@ public class GojoJJKMod {
             case SKILL_DOMAIN -> new ItemStack(REG_DOMAIN.get());
             case SKILL_SUKUNA_FINGER -> new ItemStack(REG_SUKUNA_FINGER.get());
             case SKILL_CURSED_CHEST -> new ItemStack(REG_CURSED_CHEST.get());
+            case SKILL_CURSED_ELIXIR -> new ItemStack(REG_CURSED_ELIXIR.get());
             default -> ItemStack.EMPTY;
         };
         if (!stack.isEmpty()) {
@@ -832,7 +844,11 @@ public class GojoJJKMod {
     }
 
     private static int getVesselForm(Player player) {
-        return Math.max(0, Math.min(2, PLAYER_VESSEL_FORM.getOrDefault(player.getUUID(), 0)));
+        return Math.max(0, Math.min(3, PLAYER_VESSEL_FORM.getOrDefault(player.getUUID(), 0)));
+    }
+
+    static boolean isTojiForm(Player player) {
+        return getVesselForm(player) == 3;
     }
 
     private static boolean isSukunaForm(Player player) {
@@ -857,6 +873,15 @@ public class GojoJJKMod {
     }
 
     private static String getLimitlessModeName(int mode, int vesselForm) {
+        if (vesselForm == 3) {
+            return switch (Math.floorMod(mode, 5)) {
+                case 1 -> "§7Vạn Lý Xích";
+                case 2 -> "§cDu Vân Cuồng Đập";
+                case 3 -> "§2Ảnh Tốc Liên Trảm";
+                case 4 -> "§aThiên Dữ Phá LĐ";
+                default -> "§aThiên Nghịch Mâu";
+            };
+        }
         if (vesselForm == 2) {
             return switch (Math.floorMod(mode, 5)) {
                 case 1 -> "§dRika Liên Trảm";
@@ -901,11 +926,11 @@ public class GojoJJKMod {
     }
 
     private static String getSkillShortName(String skillId, int limitlessMode, int vesselForm) {
-        String prefix = vesselForm == 2 ? "Rika [" : (vesselForm == 1 ? "Ngự Trù Tử [" : "Vô Hạn [");
+        String prefix = vesselForm == 3 ? "Thiên Dữ [" : (vesselForm == 2 ? "Rika [" : (vesselForm == 1 ? "Ngự Trù Tử [" : "Vô Hạn ["));
         return switch (skillId) {
             case SKILL_LIMITLESS -> prefix + getLimitlessModeName(limitlessMode, vesselForm) + "§f]";
-            case SKILL_INFINITY -> vesselForm == 2 ? "Rika Hộ Thể [R]" : (vesselForm == 1 ? "Chú Giáp [R]" : "Vô Hạ Hạn [R]");
-            case SKILL_SIX_EYES -> vesselForm == 2 ? "Ảnh Bộ [X]" : (vesselForm == 1 ? "Huyết Bộ [X]" : "Lục Nhãn [X]");
+            case SKILL_INFINITY -> vesselForm == 3 ? "Thiên Dữ Phản Xạ [R]" : (vesselForm == 2 ? "Rika Hộ Thể [R]" : (vesselForm == 1 ? "Chú Giáp [R]" : "Vô Hạ Hạn [R]"));
+            case SKILL_SIX_EYES -> vesselForm == 3 ? "Sát Thủ Bộ [X]" : (vesselForm == 2 ? "Ảnh Bộ [X]" : (vesselForm == 1 ? "Huyết Bộ [X]" : "Lục Nhãn [X]"));
             case SKILL_BLUE -> "Thương (Blue)";
             case SKILL_RED -> "Hách (Red)";
             case SKILL_PURPLE -> "Hư Thức: Tử";
@@ -919,6 +944,7 @@ public class GojoJJKMod {
             case SKILL_DOMAIN -> "Vô Lượng Không Xứ";
             case SKILL_SUKUNA_FINGER -> "Ngón Tay Sukuna";
             case SKILL_CURSED_CHEST -> "Rương Đặc Cấp";
+            case SKILL_CURSED_ELIXIR -> "Thánh Thủy Chú Lực";
             default -> "";
         };
     }
@@ -1009,6 +1035,7 @@ public class GojoJJKMod {
     }
 
     private static boolean isInCtBurnout(ServerPlayer player) {
+        if (isTojiForm(player)) return false;
         return CT_BURNOUT_UNTIL.getOrDefault(player.getUUID(), 0L) > player.serverLevel().getGameTime();
     }
 
@@ -1159,6 +1186,9 @@ public class GojoJJKMod {
         DomainInstance domain = ACTIVE_DOMAINS.get(player.getUUID());
         if (domain != null && player.blockPosition().distSqr(domain.center) <= 169) {
             return 0;
+        }
+        if (isTojiForm(player)) {
+            baseCost = Math.max(5, baseCost / 2);
         }
         return isWearingBlindfold(player) ? Math.max(1, baseCost / 2) : baseCost;
     }
@@ -1475,8 +1505,10 @@ public class GojoJJKMod {
             int vesselForm = getVesselForm(player);
             boolean sukunaForm = (vesselForm == 1);
             boolean yutaForm = (vesselForm == 2);
+            boolean tojiForm = (vesselForm == 3);
             if (sukunaForm) flags |= FLAG_SUKUNA_FORM;
             if (yutaForm) flags |= FLAG_YUTA_FORM;
+            if (tojiForm) flags |= FLAG_TOJI_FORM;
             if (isHoldingRikaRing(player)) flags |= FLAG_RIKA_RING;
             if (JjkSurvivalQoL.VEIN_DISABLED.contains(uuid)) flags |= FLAG_VEIN_OFF;
             if (JjkSurvivalQoL.SMELT_DISABLED.contains(uuid)) flags |= FLAG_SMELT_OFF;
@@ -1591,7 +1623,7 @@ public class GojoJJKMod {
     }
 
     private static void switchVesselForm(ServerPlayer player, int form) {
-        int clamped = Math.max(0, Math.min(2, form));
+        int clamped = Math.max(0, Math.min(3, form));
         UUID uuid = player.getUUID();
         PLAYER_VESSEL_FORM.put(uuid, clamped);
         getSurvivalData(player).putInt(NBT_VESSEL_FORM, clamped);
@@ -1599,23 +1631,25 @@ public class GojoJJKMod {
         ServerLevel level = player.serverLevel();
         boolean sukuna = (clamped == 1);
         boolean yuta = (clamped == 2);
-        int col = yuta ? 0xFF66B8 : (sukuna ? 0xFF1A34 : 0x2CE8FF);
-        int core = yuta ? 0xFFD84D : 0xFFFFFF;
+        boolean toji = (clamped == 3);
+        int col = toji ? 0x34D399 : (yuta ? 0xFF66B8 : (sukuna ? 0xFF1A34 : 0x2CE8FF));
+        int core = toji ? 0xE2E8F0 : (yuta ? 0xFFD84D : 0xFFFFFF);
         sendVfx(level, GojoVfxRenderer.VFX_RING, player.position().add(0, 0.25, 0), Vec3.ZERO,
                 0.6F, 7.5F, col, core, 18);
         sendVfx(level, GojoVfxRenderer.VFX_LIGHTNING, player.position().add(0, 1.0, 0), Vec3.ZERO,
                 4.2F, 5.0F, col, core, 14);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                yuta ? SoundEvents.EXPERIENCE_ORB_PICKUP : (sukuna ? SoundEvents.WITHER_SPAWN : SoundEvents.BEACON_ACTIVATE),
-                SoundSource.PLAYERS, 0.9F, yuta ? 1.25F : (sukuna ? 1.15F : 1.45F));
+                toji ? SoundEvents.PLAYER_ATTACK_CRIT : (yuta ? SoundEvents.EXPERIENCE_ORB_PICKUP : (sukuna ? SoundEvents.WITHER_SPAWN : SoundEvents.BEACON_ACTIVATE)),
+                SoundSource.PLAYERS, 0.9F, toji ? 0.85F : (yuta ? 1.25F : (sukuna ? 1.15F : 1.45F)));
         sendTitle(player,
-                yuta ? "§d§l♥ YUTA & RIKA ♥" : (sukuna ? "§c§l☠ RYOMEN SUKUNA ☠" : "§b§l✦ SATORU GOJO ✦"),
-                yuta ? "§eĐặc Cấp • Ngôn Linh • Rika • Băng Mỏng • Tình Yêu • Lãnh Địa"
+                toji ? "§a§l⚔ TOJI FUSHIGURO ⚔" : (yuta ? "§d§l♥ YUTA & RIKA ♥" : (sukuna ? "§c§l☠ RYOMEN SUKUNA ☠" : "§b§l✦ SATORU GOJO ✦")),
+                toji ? "§7Thiên Dữ Chú Phược • Miễn Burnout • -50% CE • Phá Lãnh Địa!"
+                        : (yuta ? "§eĐặc Cấp • Ngôn Linh • Rika • Băng Mỏng • Tình Yêu • Lãnh Địa"
                         : (sukuna ? "§4Vua Lời Nguyền • Giải • Bát • Nhện Cắt • Fuga • Ngự Trù Tử"
-                        : "§9Kẻ Mạnh Nhất • Thương • Hách • Tử • Vô Lượng Không Xứ"),
+                        : "§9Kẻ Mạnh Nhất • Thương • Hách • Tử • Vô Lượng Không Xứ")),
                 4, 38, 10);
-        syncHudToClient(player, yuta ? FLASH_CHANT : (sukuna ? FLASH_VOW : FLASH_INFINITY), 18,
-                yuta ? CUTSCENE_YUTA_DOMAIN : (sukuna ? CUTSCENE_SUKUNA_SHRINE : CUTSCENE_DOMAIN), 32, 0.55F, 0.18F);
+        syncHudToClient(player, toji ? FLASH_RCT : (yuta ? FLASH_CHANT : (sukuna ? FLASH_VOW : FLASH_INFINITY)), 18,
+                toji ? CUTSCENE_TOJI_HEAVEN : (yuta ? CUTSCENE_YUTA_DOMAIN : (sukuna ? CUTSCENE_SUKUNA_SHRINE : CUTSCENE_DOMAIN)), 32, 0.55F, 0.18F);
     }
 
     private static void handleMenuAction(ServerPlayer player, int action, int arg, String str) {
@@ -1711,8 +1745,8 @@ public class GojoJJKMod {
                 data.putInt(NBT_GRADE, 1);
                 giveIfMissing(player, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
 
-                sendTitle(player, "§b§lJJK GOJO • SUKUNA • YUTA v10.0", "§fBấm §e[M] §fMenu • §e[G] §fĐổi 5 Chiêu • 3 Nhân Vật • Đồng Minh • Cây Kỹ Năng", 10, 58, 15);
-                player.sendSystemMessage(Component.literal("§b§l[JJK v10.0] §fBấm §e[M] §fđể mở Bảng Điều Khiển (Gojo / Sukuna / Yuta, Đồng Minh Solo, Cây Kỹ Năng, 8 Bản Đồ, Rèn 1-Click)!"));
+                sendTitle(player, "§a§lJJK v11.0 ULTIMATE EDITION", "§fBấm §e[M] §fMenu • 4 Nhân Vật • 10 Bản Đồ • Thánh Thủy • Đồng Minh Solo", 10, 58, 15);
+                player.sendSystemMessage(Component.literal("§a§l[JJK v11.0] §fBấm §e[M] §fđể mở Bảng Điều Khiển (Gojo / Sukuna / Yuta / Toji, 10 Bản Đồ, Thánh Thủy, Cây Kỹ Năng, Đồng Minh Solo)!"));
             }
             JjkSurvivalQoL.applyHealthUpgrade(player);
             setCE(player, getMaxCE(player));
@@ -2119,11 +2153,11 @@ public class GojoJJKMod {
                     }
                     PLAYER_LIMITLESS_MODE.put(player.getUUID(), next);
                     int vf = getVesselForm(player);
-                    String prefix = vf == 2 ? "§d[Yuta & Rika] §fĐã chọn: " : (vf == 1 ? "§c[Ngự Trù Tử] §fĐã chọn: " : "§b[Chú Thuật Vô Hạn] §fĐã chọn: ");
+                    String prefix = vf == 3 ? "§a[Thiên Dữ] §fĐã chọn: " : (vf == 2 ? "§d[Yuta & Rika] §fĐã chọn: " : (vf == 1 ? "§c[Ngự Trù Tử] §fĐã chọn: " : "§b[Chú Thuật Vô Hạn] §fĐã chọn: "));
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 1.05F + next * 0.16F);
                     player.displayClientMessage(Component.literal(prefix + getLimitlessModeName(next, vf)), true);
-                    int fType = vf == 2 ? FLASH_CHANT : (vf == 1 ? FLASH_RED : switch (next) { case 1 -> FLASH_BLACK_FLASH; case 2 -> FLASH_RED; case 3 -> FLASH_PURPLE; case 4 -> FLASH_DOMAIN; default -> FLASH_BLUE; });
+                    int fType = vf == 3 ? FLASH_RCT : (vf == 2 ? FLASH_CHANT : (vf == 1 ? FLASH_RED : switch (next) { case 1 -> FLASH_BLACK_FLASH; case 2 -> FLASH_RED; case 3 -> FLASH_PURPLE; case 4 -> FLASH_DOMAIN; default -> FLASH_BLUE; }));
                     syncHudToClient(player, fType, 6);
                 }
                 case KEY_ACTION_BLINK -> {
@@ -2174,7 +2208,15 @@ public class GojoJJKMod {
                     }
                     int mode = Math.floorMod(PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0), 5);
                     int vf = getVesselForm(player);
-                    if (vf == 2) {
+                    if (vf == 3) {
+                        switch (mode) {
+                            case 1 -> castTojiChainWhip(player);
+                            case 2 -> castTojiPlayfulSlam(player);
+                            case 3 -> castTojiPhantomBlitz(player);
+                            case 4 -> castTojiHeavenBreaker(player);
+                            default -> castTojiSpearThrust(player);
+                        }
+                    } else if (vf == 2) {
                         switch (mode) {
                             case 1 -> castYutaRikaRush(player);
                             case 2 -> castYutaThinIceBreaker(player);
@@ -2215,11 +2257,27 @@ public class GojoJJKMod {
                 case SKILL_DOMAIN -> castUnlimitedVoid(player);
                 case SKILL_SUKUNA_FINGER -> consumeSukunaFinger(player, stack);
                 case SKILL_CURSED_CHEST -> openCursedChest(player, stack);
+                case SKILL_CURSED_ELIXIR -> useCursedElixir(player, stack);
                 default -> { }
             }
         } catch (Exception e) {
             System.err.println("[GojoJJKMod] Lỗi khi thi triển " + skillId + ": " + e.getMessage());
         }
+    }
+
+    private static void useCursedElixir(ServerPlayer player, ItemStack stack) {
+        if (!player.isCreative()) stack.shrink(1);
+        ServerLevel level = player.serverLevel();
+        player.setHealth(player.getMaxHealth());
+        setCE(player, getMaxCE(player));
+        CT_BURNOUT_UNTIL.remove(player.getUUID());
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 900, 1, false, false));
+        sendVfx(level, GojoVfxRenderer.VFX_RING, player.position().add(0, 0.3, 0), Vec3.ZERO, 0.5F, 5.2F, 0x38BDF8, 0xFFD84D, 18);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_DRINK, SoundSource.PLAYERS, 1.0F, 1.15F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.7F, 1.65F);
+        player.displayClientMessage(Component.literal("§b✦ Thánh Thủy! §aHồi 100% Máu & CE • Xóa Burnout • Hấp Thụ II 45s!"), true);
+        syncHudToClient(player, FLASH_RCT, 16);
     }
 
     private static void openCursedChest(ServerPlayer player, ItemStack stack) {
@@ -2316,7 +2374,7 @@ public class GojoJJKMod {
                     SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.7F, 1.4F);
             syncHudToClient(player, FLASH_NONE, 0);
         } else {
-            if (!consumeCE(player, 10, isYutaForm(player) ? "Kết Giới Rika" : (isSukunaForm(player) ? "Chú Giáp" : "Vô Hạ Hạn"))) {
+            if (!consumeCE(player, 10, isTojiForm(player) ? "Thiên Dữ Phản Xạ" : (isYutaForm(player) ? "Kết Giới Rika" : (isSukunaForm(player) ? "Chú Giáp" : "Vô Hạ Hạn")))) {
                 return;
             }
             INFINITY_ACTIVE.add(uuid);
@@ -2324,17 +2382,19 @@ public class GojoJJKMod {
             int vfInf = getVesselForm(player);
             boolean sukuna = (vfInf == 1);
             boolean yuta = (vfInf == 2);
+            boolean toji = (vfInf == 3);
             sendTitle(player,
-                    yuta ? "§d§l♥ KẾT GIỚI RIKA ♥" : (sukuna ? "§c§l☠ CHÚ GIÁP HUYẾT TRẢM ☠" : "§b§l✦ VÔ HẠ HẠN ✦"),
-                    yuta ? "§eNữ Hoàng Lời Nguyền Bảo Hộ • Phản Đạn"
-                            : (sukuna ? "§4Phản Đạn & Hào Quang Vua Lời Nguyền" : "§fBất Khả Xâm Phạm • Shift Ép Nát & Phản Đạn x2"),
+                    toji ? "§a§l⚔ THIÊN DỮ PHẢN XẠ ⚔" : (yuta ? "§d§l♥ KẾT GIỚI RIKA ♥" : (sukuna ? "§c§l☠ CHÚ GIÁP HUYẾT TRẢM ☠" : "§b§l✦ VÔ HẠ HẠN ✦")),
+                    toji ? "§7Tốc Độ & Cảm Giác Siêu Nhân • Phản Đạn"
+                            : (yuta ? "§eNữ Hoàng Lời Nguyền Bảo Hộ • Phản Đạn"
+                            : (sukuna ? "§4Phản Đạn & Hào Quang Vua Lời Nguyền" : "§fBất Khả Xâm Phạm • Shift Ép Nát & Phản Đạn x2")),
                     4, 34, 10);
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    sukuna ? SoundEvents.WITHER_AMBIENT : SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85F, yuta ? 1.75F : (sukuna ? 1.4F : 1.6F));
+                    sukuna ? SoundEvents.WITHER_AMBIENT : SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85F, toji ? 1.25F : (yuta ? 1.75F : (sukuna ? 1.4F : 1.6F)));
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, yuta ? 1.65F : (sukuna ? 0.85F : 1.4F));
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, toji ? 1.15F : (yuta ? 1.65F : (sukuna ? 0.85F : 1.4F)));
             spawnShockwave(player.serverLevel(), player.position().add(0, 1.0, 0), sukuna ? PARTICLE_SUKUNA : PARTICLE_INFINITY, 0.6, 4.2, 7);
-            syncHudToClient(player, yuta ? FLASH_CHANT : (sukuna ? FLASH_VOW : FLASH_INFINITY), 16, CUTSCENE_NONE, 0, 0.25F, 0.0F);
+            syncHudToClient(player, toji ? FLASH_RCT : (yuta ? FLASH_CHANT : (sukuna ? FLASH_VOW : FLASH_INFINITY)), 16, CUTSCENE_NONE, 0, 0.25F, 0.0F);
         }
     }
 
@@ -2383,16 +2443,17 @@ public class GojoJJKMod {
         int vfBlink = getVesselForm(player);
         boolean sukunaBlink = (vfBlink == 1);
         boolean yutaBlink = (vfBlink == 2);
-        int blinkCol = yutaBlink ? 0xFF66B8 : (sukunaBlink ? 0xFF1A34 : 0x22E6FF);
+        boolean tojiBlink = (vfBlink == 3);
+        int blinkCol = tojiBlink ? 0x34D399 : (yutaBlink ? 0xFF66B8 : (sukunaBlink ? 0xFF1A34 : 0x22E6FF));
         drawParticleBeam(level, sukunaBlink ? PARTICLE_SUKUNA : PARTICLE_INFINITY, player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0), 6);
         sendVfx(level, GojoVfxRenderer.VFX_BEAM, player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0),
-                0.28F, 0.28F, blinkCol, yutaBlink ? 0xFFD84D : 0xFFFFFF, 10);
+                0.28F, 0.28F, blinkCol, tojiBlink ? 0xE2E8F0 : (yutaBlink ? 0xFFD84D : 0xFFFFFF), 10);
         sendVfx(level, GojoVfxRenderer.VFX_RING, dest.add(0, 0.2, 0), Vec3.ZERO,
-                0.4F, 3.2F, blinkCol, yutaBlink ? 0xFFD84D : 0xFFFFFF, 12);
+                0.4F, 3.2F, blinkCol, tojiBlink ? 0xE2E8F0 : (yutaBlink ? 0xFFD84D : 0xFFFFFF), 12);
         player.teleportTo(dest.x, dest.y, dest.z);
         player.fallDistance = 0.0F;
-        level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, yutaBlink ? 1.45F : (sukunaBlink ? 0.9F : 1.6F));
-        syncHudToClient(player, yutaBlink ? FLASH_CHANT : (sukunaBlink ? FLASH_RED : FLASH_INFINITY), 8, CUTSCENE_NONE, 0, 0.22F, 0.24F);
+        level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, tojiBlink ? 1.25F : (yutaBlink ? 1.45F : (sukunaBlink ? 0.9F : 1.6F)));
+        syncHudToClient(player, tojiBlink ? FLASH_RCT : (yutaBlink ? FLASH_CHANT : (sukunaBlink ? FLASH_RED : FLASH_INFINITY)), 8, CUTSCENE_NONE, 0, 0.22F, 0.24F);
     }
 
     // ========================================================================
@@ -2769,6 +2830,127 @@ public class GojoJJKMod {
         syncHudToClient(player, FLASH_DOMAIN, 26, CUTSCENE_YUTA_DOMAIN, 52, 0.85F, -0.16F);
     }
 
+    // ========================================================================
+    // TOJI FUSHIGURO — HEAVENLY RESTRICTION MOVESET (5 CHIÊU 3D — v11.0.0)
+    // ========================================================================
+
+    private static void castTojiSpearThrust(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_BLUE, 34) || !consumeCE(player, 20, "Thiên Nghịch Mâu")) return;
+        ServerLevel level = player.serverLevel();
+        Vec3 eye = player.getEyePosition().add(0, -0.15, 0);
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 end = eye.add(look.scale(10.0));
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+        sendVfx(level, GojoVfxRenderer.VFX_BEAM, eye, end, 0.42F, 0.42F, 0x34D399, 0xE2E8F0, 12);
+        sendVfx(level, GojoVfxRenderer.VFX_SLASH, eye.add(look.scale(4.5)),
+                new Vec3(player.getYRot() * Math.PI / 180.0, 0.1, 0), 2.0F, 5.2F, 0xE2E8F0, 0x34D399, 12);
+        for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().expandTowards(look.scale(10.0)).inflate(2.2),
+                e -> e != player && e.isAlive())) {
+            dealJujutsuDamage(level, t, player, 32.0F * dmgMult, DMG_TYPE_MELEE, true);
+            t.setDeltaMovement(look.scale(1.1).add(0, 0.25, 0));
+            t.hurtMarked = true;
+        }
+        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 0.9F, 1.45F);
+        syncHudToClient(player, FLASH_RCT, 8, CUTSCENE_NONE, 0, 0.45F, 0.18F);
+    }
+
+    private static void castTojiChainWhip(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_BARRAGE, 48) || !consumeCE(player, 28, "Vạn Lý Xích")) return;
+        ServerLevel level = player.serverLevel();
+        Vec3 eye = player.getEyePosition().add(0, -0.2, 0);
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 end = eye.add(look.scale(16.0));
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+        sendVfx(level, GojoVfxRenderer.VFX_BEAM, eye, end, 0.28F, 0.28F, 0xE2E8F0, 0x34D399, 16);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, end, Vec3.ZERO, 0.6F, 5.0F, 0x34D399, 0xFFFFFF, 14);
+        int pulled = 0;
+        for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().expandTowards(look.scale(16.0)).inflate(2.8),
+                e -> e != player && e.isAlive())) {
+            dealJujutsuDamage(level, t, player, 26.0F * dmgMult, DMG_TYPE_BLUE, false);
+            Vec3 pull = player.position().subtract(t.position()).normalize().scale(1.35);
+            t.setDeltaMovement(pull.x, 0.35, pull.z);
+            t.hurtMarked = true;
+            pulled++;
+        }
+        level.playSound(null, eye.x, eye.y, eye.z, SoundEvents.CHAIN_PLACE, SoundSource.PLAYERS, 1.4F, 0.85F);
+        player.displayClientMessage(Component.literal("§a[Vạn Lý Xích] §fKéo & cắt đứt §e" + pulled + " §fmục tiêu!"), true);
+        syncHudToClient(player, FLASH_RCT, 10, CUTSCENE_NONE, 0, 0.40F, 0.14F);
+    }
+
+    private static void castTojiPlayfulSlam(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_RED, 58) || !consumeCE(player, 36, "Du Vân Cuồng Đập")) return;
+        ServerLevel level = player.serverLevel();
+        Vec3 c = player.position().add(player.getLookAngle().normalize().scale(3.0));
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+        sendVfx(level, GojoVfxRenderer.VFX_RING, c.add(0, 0.25, 0), Vec3.ZERO, 0.8F, 9.0F, 0xEF4444, 0x34D399, 18);
+        sendVfx(level, GojoVfxRenderer.VFX_PILLAR, c, Vec3.ZERO, 1.5F, 8.5F, 0x34D399, 0xFFFFFF, 16);
+        for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(7.5, 4.0, 7.5),
+                e -> e != player && e.isAlive())) {
+            dealJujutsuDamage(level, t, player, 46.0F * dmgMult, DMG_TYPE_MELEE, true);
+            t.setDeltaMovement(t.position().subtract(c).normalize().scale(1.1).add(0, 0.65, 0));
+            t.hurtMarked = true;
+        }
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.2F, 0.78F);
+        syncHudToClient(player, FLASH_RED, 14, CUTSCENE_NONE, 0, 0.75F, 0.18F);
+    }
+
+    private static void castTojiPhantomBlitz(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_PURPLE, 90) || !consumeCE(player, 55, "Ảnh Tốc Liên Trảm")) return;
+        ServerLevel level = player.serverLevel();
+        Vec3 start = player.position().add(0, 1.0, 0);
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 dest = start.add(look.scale(14.0));
+        BlockHitResult hit = level.clip(new ClipContext(start, dest, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            dest = hit.getLocation().subtract(look.scale(1.1));
+        }
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+        sendVfx(level, GojoVfxRenderer.VFX_BEAM, start, dest, 0.65F, 0.65F, 0x34D399, 0xE2E8F0, 16);
+        for (int i = 0; i < 5; i++) {
+            sendVfx(level, GojoVfxRenderer.VFX_SLASH, start.add(look.scale(2.0 + i * 2.2)),
+                    new Vec3(RANDOM.nextDouble() * Math.PI * 2.0, (RANDOM.nextDouble() - 0.5) * 1.2, 0),
+                    2.2F, 5.4F, i % 2 == 0 ? 0x34D399 : 0xE2E8F0, 0xFFFFFF, 14);
+        }
+        AABB box = new AABB(start, dest).inflate(3.2);
+        for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive())) {
+            dealJujutsuDamage(level, t, player, 64.0F * dmgMult, DMG_TYPE_PURPLE, true);
+        }
+        player.teleportTo(dest.x, dest.y, dest.z);
+        player.fallDistance = 0.0F;
+        level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.5F, 0.72F);
+        sendTitle(player, "§a§l⚔ ẢNH TỐC LIÊN TRẢM ⚔", "§7Sát Thủ Chú Thuật Sư — Tốc Độ Vượt Âm!", 4, 34, 10);
+        syncHudToClient(player, FLASH_RCT, 20, CUTSCENE_TOJI_CHAIN, 38, 0.85F, 0.24F);
+    }
+
+    private static void castTojiHeavenBreaker(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_DOMAIN, 240) || !consumeCE(player, 75, "Thiên Dữ Phá Lãnh Địa")) return;
+        ServerLevel level = player.serverLevel();
+        Vec3 c = player.position();
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+        int shattered = 0;
+        for (UUID bid : new ArrayList<>(ACTIVE_BOSS_SHRINES.keySet())) {
+            BossShrineDomain s = ACTIVE_BOSS_SHRINES.get(bid);
+            if (s != null && s.level == level && c.distanceToSqr(Vec3.atCenterOf(s.center)) <= 22.0 * 22.0) {
+                ACTIVE_BOSS_SHRINES.remove(bid);
+                shattered++;
+            }
+        }
+        sendVfx(level, GojoVfxRenderer.VFX_DOME, c, Vec3.ZERO, 2.0F, 15.0F, 0x34D399, 0xE2E8F0, 42);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, c.add(0, 0.25, 0), Vec3.ZERO, 1.0F, 16.0F, 0xE2E8F0, 0x34D399, 30);
+        sendVfx(level, GojoVfxRenderer.VFX_SLASH, c.add(0, 1.8, 0), new Vec3(0.4, 0.3, 0), 3.6F, 10.5F, 0x34D399, 0xFFFFFF, 22);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 240, 1, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 240, 2, false, false));
+        for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(15.0, 8.0, 15.0),
+                e -> e != player && e.isAlive())) {
+            dealJujutsuDamage(level, t, player, 68.0F * dmgMult, DMG_TYPE_PURPLE, true);
+        }
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.6F, 0.55F);
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 1.1F, 0.8F);
+        sendTitle(player, "§a§l⚔ THIÊN DỮ PHÁ LÃNH ĐỊA ⚔",
+                shattered > 0 ? "§eĐã ĐẬP VỠ " + shattered + " Lãnh Địa Boss!" : "§7Sức Mạnh Thể Chất Tuyệt Đối!", 6, 46, 12);
+        syncHudToClient(player, FLASH_RCT, 26, CUTSCENE_TOJI_HEAVEN, 48, 0.95F, -0.18F);
+    }
+
     private static void tickPlayerShrines(MinecraftServer server) {
         if (ACTIVE_PLAYER_SHRINES.isEmpty()) return;
         for (UUID uid : new ArrayList<>(ACTIVE_PLAYER_SHRINES.keySet())) {
@@ -2825,7 +3007,7 @@ public class GojoJJKMod {
         if (!tracker.phase2 && !tracker.charging && RANDOM.nextFloat() > 0.35F) return false;
 
         BOSS_CLASH_COOLDOWN.put(boss.getUUID(), now + 500L);
-        int playerCol = isYutaForm(player) ? 0xFF66B8 : (sukunaForm ? 0xFF6A00 : 0xA422FF);
+        int playerCol = isTojiForm(player) ? 0x34D399 : (isYutaForm(player) ? 0xFF66B8 : (sukunaForm ? 0xFF6A00 : 0xA422FF));
         int bossCol = switch (tracker.type) {
             case JOGO -> 0xFF5512;
             case URAUME -> 0x67E8F9;
@@ -5804,7 +5986,7 @@ public class GojoJJKMod {
                                 .then(Commands.argument("vessel", StringArgumentType.word()).executes(ctx -> {
                                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                                     String v = StringArgumentType.getString(ctx, "vessel").toLowerCase();
-                                    switchVesselForm(p, v.startsWith("y") ? 2 : (v.startsWith("s") ? 1 : 0));
+                                    switchVesselForm(p, v.startsWith("t") ? 3 : (v.startsWith("y") ? 2 : (v.startsWith("s") ? 1 : 0)));
                                     return 1;
                                 })))
                         .then(Commands.literal("map")
@@ -5820,6 +6002,8 @@ public class GojoJJKMod {
                                         case "ice", "uraume" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_ICE_PEAK);
                                         case "void", "cosmos" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_VOID_SANCTUARY);
                                         case "sendai", "colony" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SENDAI_COLONY);
+                                        case "tomb", "star" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_TOMB_STAR);
+                                        case "rooftop", "sky" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SHINJUKU_SKY);
                                         default -> JjkMapBuilder.returnHome(p);
                                     }
                                     return 1;
@@ -6527,6 +6711,8 @@ public class GojoJJKMod {
                 new ResourceLocation(MODID, "textures/gui/sukuna_hud_icons.png");
         private static final ResourceLocation YUTA_ICONS_TEX =
                 new ResourceLocation(MODID, "textures/gui/yuta_hud_icons.png");
+        private static final ResourceLocation TOJI_ICONS_TEX =
+                new ResourceLocation(MODID, "textures/gui/toji_hud_icons.png");
         private static final ResourceLocation CUTIN_GOJO_TEX =
                 new ResourceLocation(MODID, "textures/gui/cutin_gojo_eyes.png");
         private static final ResourceLocation CUTIN_PURPLE_TEX =
@@ -6537,6 +6723,8 @@ public class GojoJJKMod {
                 new ResourceLocation(MODID, "textures/gui/cutin_honored.png");
         private static final ResourceLocation CUTIN_YUTA_TEX =
                 new ResourceLocation(MODID, "textures/gui/cutin_yuta.png");
+        private static final ResourceLocation CUTIN_TOJI_TEX =
+                new ResourceLocation(MODID, "textures/gui/cutin_toji.png");
 
         public static final KeyMapping KEY_INFINITY = new KeyMapping(
                 "key.gojojjk.infinity", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
@@ -6569,7 +6757,7 @@ public class GojoJJKMod {
 
         @SubscribeEvent
         public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerAboveAll("gojo_anime_hud_v100", (gui, g, partialTick, width, height) -> {
+            event.registerAboveAll("gojo_anime_hud_v110", (gui, g, partialTick, width, height) -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui || !ClientHudState.synced) {
                     return;
@@ -6649,6 +6837,7 @@ public class GojoJJKMod {
                 case CUTSCENE_PURPLE, CUTSCENE_BEAM_CLASH_WIN -> 0xFFAD3BFF;
                 case CUTSCENE_HONORED_ONE -> 0xFFFFD84D;
                 case CUTSCENE_LOVE_BEAM, CUTSCENE_YUTA_DOMAIN -> 0xFFFF66B8;
+                case CUTSCENE_TOJI_CHAIN, CUTSCENE_TOJI_HEAVEN -> 0xFF34D399;
                 case CUTSCENE_SHINJUKU, CUTSCENE_HEIAN, CUTSCENE_SUKUNA_SHRINE, CUTSCENE_FUGA -> 0xFFFF243C;
                 case CUTSCENE_PARRY -> 0xFFFF1A38;
                 default -> 0xFF38D4FF;
@@ -6658,6 +6847,8 @@ public class GojoJJKMod {
                 case CUTSCENE_HONORED_ONE -> "天上天下唯我独尊";
                 case CUTSCENE_LOVE_BEAM -> "純愛砲 • 里香";
                 case CUTSCENE_YUTA_DOMAIN -> "領域展開「真贋相愛」";
+                case CUTSCENE_TOJI_CHAIN -> "天逆鉾 • 万里鎖";
+                case CUTSCENE_TOJI_HEAVEN -> "天与呪縛 • 領域破壊";
                 case CUTSCENE_SHINJUKU -> "新宿決戦 • 3 vs 1";
                 case CUTSCENE_HEIAN -> "両面宿儺 • 平安";
                 case CUTSCENE_PARRY -> "黒閃 • 反撃";
@@ -6671,6 +6862,8 @@ public class GojoJJKMod {
                 case CUTSCENE_HONORED_ONE -> "§e\"THIÊN THƯỢNG THIÊN HẠ, DUY NGÃ ĐỘC TÔN!\"";
                 case CUTSCENE_LOVE_BEAM -> "§dTÌNH YÊU THUẦN KHIẾT — PURE LOVE BEAM";
                 case CUTSCENE_YUTA_DOMAIN -> "§dCHÂN NHẠN TƯƠNG ÁI — AUTHENTIC MUTUAL LOVE";
+                case CUTSCENE_TOJI_CHAIN -> "§aẢNH TỐC LIÊN TRẢM — HEAVENLY BLITZ";
+                case CUTSCENE_TOJI_HEAVEN -> "§aTHIÊN DỮ PHÁ LÃNH ĐỊA — DOMAIN BREAKER";
                 case CUTSCENE_SHINJUKU -> "§cSUKUNA • MAHORAGA • AGITO";
                 case CUTSCENE_HEIAN -> "§4VUA LỜI NGUYỀN • 20/20 NGÓN TAY";
                 case CUTSCENE_PARRY -> "§cPHẢN ĐÒN HẮC THIỂM • HITSTOP 0.8s";
@@ -6683,6 +6876,7 @@ public class GojoJJKMod {
                 case CUTSCENE_PURPLE, CUTSCENE_BEAM_CLASH_WIN -> CUTIN_PURPLE_TEX;
                 case CUTSCENE_HONORED_ONE -> CUTIN_HONORED_TEX;
                 case CUTSCENE_LOVE_BEAM, CUTSCENE_YUTA_DOMAIN -> CUTIN_YUTA_TEX;
+                case CUTSCENE_TOJI_CHAIN, CUTSCENE_TOJI_HEAVEN -> CUTIN_TOJI_TEX;
                 case CUTSCENE_SHINJUKU, CUTSCENE_HEIAN, CUTSCENE_SUKUNA_SHRINE, CUTSCENE_FUGA -> CUTIN_SUKUNA_TEX;
                 default -> CUTIN_GOJO_TEX;
             };
@@ -6795,9 +6989,10 @@ public class GojoJJKMod {
             boolean holding = (flags & FLAG_HOLDING_SKILL) != 0;
             boolean sukuna = (flags & FLAG_SUKUNA_FORM) != 0;
             boolean yuta = (flags & FLAG_YUTA_FORM) != 0;
+            boolean toji = (flags & FLAG_TOJI_FORM) != 0;
 
-            int accentTop = burnout ? 0xFFFF4D2E : (yuta ? 0xFFFF66B8 : (sukuna ? 0xFFFF243C : (honored ? 0xFFFFD84D : (dom ? 0xFFB85CFF : (vow || zone ? 0xFFFF2B45 : (inf ? 0xFF29F0FF : 0xFF38A9FF))))));
-            int accentBot = burnout ? 0xFF7A1408 : (yuta ? 0xFFB8860B : (sukuna ? 0xFF7A0614 : (honored ? 0xFF00C2FF : (dom ? 0xFF5D1EFF : (vow || zone ? 0xFF8A081E : (inf ? 0xFF0077FF : 0xFF174DFF))))));
+            int accentTop = burnout ? 0xFFFF4D2E : (toji ? 0xFF34D399 : (yuta ? 0xFFFF66B8 : (sukuna ? 0xFFFF243C : (honored ? 0xFFFFD84D : (dom ? 0xFFB85CFF : (vow || zone ? 0xFFFF2B45 : (inf ? 0xFF29F0FF : 0xFF38A9FF)))))));
+            int accentBot = burnout ? 0xFF7A1408 : (toji ? 0xFF065F46 : (yuta ? 0xFFB8860B : (sukuna ? 0xFF7A0614 : (honored ? 0xFF00C2FF : (dom ? 0xFF5D1EFF : (vow || zone ? 0xFF8A081E : (inf ? 0xFF0077FF : 0xFF174DFF)))))));
 
             int panelW = 186;
             boolean hasSkillRow = holding && !ClientHudState.heldSkillName.isEmpty();
@@ -6811,7 +7006,10 @@ public class GojoJJKMod {
             drawCornerBrackets(g, x, y, panelW, panelH, accentTop);
 
             // Vẽ icon 32x32 từ atlas 256x64 thu xuống 14x14 cực sắc nét
-            if (yuta) {
+            if (toji) {
+                g.blit(TOJI_ICONS_TEX, x + 6, y + 3, 14, 14, 160.0F, 0.0F, 32, 32, 256, 64);
+                g.drawString(font, "§a§lTOJI FUSHIGURO", x + 23, y + 6, 0xFFFFFF, true);
+            } else if (yuta) {
                 g.blit(YUTA_ICONS_TEX, x + 6, y + 3, 14, 14, 160.0F, 0.0F, 32, 32, 256, 64);
                 g.drawString(font, "§d§lYUTA & RIKA", x + 23, y + 6, 0xFFFFFF, true);
             } else if (sukuna) {
@@ -6876,7 +7074,7 @@ public class GojoJJKMod {
                 String chainTxt = "§c§lHẮC THIỂM x" + ClientHudState.bfChain;
                 g.drawString(font, chainTxt, x + panelW - font.width(chainTxt) - 8, metaY, 0xFF4D6A, false);
             } else {
-                String modeHint = "§7[G] " + getLimitlessModeName(ClientHudState.limitlessMode, yuta ? 2 : (sukuna ? 1 : 0));
+                String modeHint = "§7[G] " + getLimitlessModeName(ClientHudState.limitlessMode, toji ? 3 : (yuta ? 2 : (sukuna ? 1 : 0)));
                 g.drawString(font, modeHint, x + panelW - font.width(modeHint) - 8, metaY, 0xFFFFFF, false);
             }
 
@@ -6944,14 +7142,17 @@ public class GojoJJKMod {
             int activeMode = Math.floorMod(ClientHudState.limitlessMode, 5);
             boolean sukuna = (ClientHudState.flags & FLAG_SUKUNA_FORM) != 0;
             boolean yuta = (ClientHudState.flags & FLAG_YUTA_FORM) != 0;
-            int[] iconU = (sukuna || yuta) ? new int[]{0, 32, 64, 96, 128} : new int[]{64, 160, 96, 128, 192};
+            boolean toji = (ClientHudState.flags & FLAG_TOJI_FORM) != 0;
+            int[] iconU = (sukuna || yuta || toji) ? new int[]{0, 32, 64, 96, 128} : new int[]{64, 160, 96, 128, 192};
             int[] minGrades = {1, 2, 4, 5, 6};
-            int[] accents = yuta
+            int[] accents = toji
+                    ? new int[]{0xFF34D399, 0xFFE2E8F0, 0xFFEF4444, 0xFF10B981, 0xFF6EE7B7}
+                    : (yuta
                     ? new int[]{0xFFFF66B8, 0xFFFFD84D, 0xFF93E8FF, 0xFFFF3388, 0xFFFFB84D}
                     : (sukuna
                     ? new int[]{0xFFFF243C, 0xFFE6152A, 0xFFFF5570, 0xFFFF8C1A, 0xFFFF142E}
-                    : new int[]{0xFF2C9EFF, 0xFFFFD84D, 0xFFFF2C44, 0xFFB83BFF, 0xFF56E4FF});
-            ResourceLocation atlas = yuta ? YUTA_ICONS_TEX : (sukuna ? SUKUNA_ICONS_TEX : HUD_ICONS_TEX);
+                    : new int[]{0xFF2C9EFF, 0xFFFFD84D, 0xFFFF2C44, 0xFFB83BFF, 0xFF56E4FF}));
+            ResourceLocation atlas = toji ? TOJI_ICONS_TEX : (yuta ? YUTA_ICONS_TEX : (sukuna ? SUKUNA_ICONS_TEX : HUD_ICONS_TEX));
 
             g.drawString(font, "§7[G] Đổi Chiêu  •  §e[M] Menu JJK", startX, startY - 10, 0xCBD5E1, true);
             for (int i = 0; i < count; i++) {

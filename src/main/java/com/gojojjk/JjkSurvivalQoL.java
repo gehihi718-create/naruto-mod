@@ -18,6 +18,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -84,6 +85,11 @@ public class JjkSurvivalQoL {
             if (grade >= 5) {
                 player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 0, true, false));
             }
+            if (GojoJJKMod.isTojiForm(player)) {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 120, 1, true, false));
+                player.addEffect(new MobEffectInstance(MobEffects.JUMP, 120, 1, true, false));
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 120, 0, true, false));
+            }
         }
 
         // Cursed Energy fall cushion at Grade 5+
@@ -135,13 +141,28 @@ public class JjkSurvivalQoL {
         }
 
         BlockState originState = event.getState();
+        BlockPos originPos = event.getPos();
+        if (originState.getBlock() instanceof CropBlock crop && crop.isMaxAge(originState)) {
+            event.setCanceled(true);
+            ItemStack tool = player.getMainHandItem();
+            if (!player.isCreative()) {
+                for (ItemStack drop : Block.getDrops(originState, level, originPos, null, player, tool)) {
+                    giveOrDrop(player, drop);
+                }
+            }
+            level.setBlock(originPos, crop.getStateForAge(0), Block.UPDATE_ALL);
+            GojoJJKMod.addSurvivalMasteryXp(player, 2);
+            level.playSound(null, originPos.getX(), originPos.getY(), originPos.getZ(),
+                    SoundEvents.CROP_BREAK, SoundSource.PLAYERS, 0.85F, 1.15F);
+            player.displayClientMessage(Component.literal("§a🌾 Thu hoạch & tự gieo lại! §e(+2 XP)"), true);
+            return;
+        }
         boolean isOre = isOreBlock(originState);
         boolean isLog = !isOre && originState.is(BlockTags.LOGS);
         if (!isOre && !isLog) {
             return;
         }
 
-        BlockPos originPos = event.getPos();
         Block targetBlock = originState.getBlock();
         int maxCount = isOre ? MAX_ORE_VEIN : MAX_TREE_LOGS;
         List<BlockPos> cluster = findConnected(level, originPos, targetBlock, maxCount);
@@ -446,7 +467,7 @@ public class JjkSurvivalQoL {
     }
 
     public static void quickForge(ServerPlayer player, int idx) {
-        int[] costs = {4, 5, 5, 6, 6, 6, 10, 10, 6};
+        int[] costs = {4, 5, 5, 6, 6, 6, 10, 10, 6, 2};
         if (idx < 0 || idx >= costs.length) return;
         int cost = costs[idx];
         if (!player.isCreative() && countShards(player) < cost) {
@@ -473,7 +494,8 @@ public class JjkSurvivalQoL {
                 giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SUKUNA_HAKAMA.get()));
                 giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SUKUNA_SANDALS.get()));
             }
-            default -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_RIKA_RING.get()));
+            case 8 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_RIKA_RING.get()));
+            default -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_CURSED_ELIXIR.get(), 2));
         }
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 1.0F, 1.25F);
@@ -493,9 +515,9 @@ public class JjkSurvivalQoL {
 
     public static int packUpgradeMask(net.minecraft.world.entity.player.Player player) {
         return getUpgradeLevel(player, 0)
-                | (getUpgradeLevel(player, 1) << 3)
-                | (getUpgradeLevel(player, 2) << 6)
-                | (getUpgradeLevel(player, 3) << 9);
+                | (getUpgradeLevel(player, 1) << 4)
+                | (getUpgradeLevel(player, 2) << 8)
+                | (getUpgradeLevel(player, 3) << 12);
     }
 
     public static void applyHealthUpgrade(ServerPlayer player) {
@@ -547,6 +569,7 @@ public class JjkSurvivalQoL {
             case "yuta" -> "yuta";
             case "maki" -> "maki";
             case "mahoraga" -> "mahoraga";
+            case "toji" -> "toji";
             default -> "gojo";
         };
         if (!player.isCreative() && GojoJJKMod.getCE(player) < 80) {
@@ -577,12 +600,13 @@ public class JjkSurvivalQoL {
             case "yuta" -> "§a[Đồng Minh] §dYUTA OKKOTSU";
             case "maki" -> "§a[Đồng Minh] §2MAKI ZENIN";
             case "mahoraga" -> "§a[Đồng Minh] §6MAHORAGA";
+            case "toji" -> "§a[Đồng Minh] §2TOJI FUSHIGURO";
             default -> "§a[Đồng Minh] §bSATORU GOJO";
         };
         ally.setCustomName(Component.literal(label));
         ally.setCustomNameVisible(true);
-        double maxHp = "mahoraga".equals(charId) ? 260.0 : ("gojo".equals(charId) ? 240.0 : 200.0);
-        double atk = "mahoraga".equals(charId) ? 16.0 : 14.0;
+        double maxHp = "mahoraga".equals(charId) ? 260.0 : ("gojo".equals(charId) ? 240.0 : ("toji".equals(charId) ? 230.0 : 200.0));
+        double atk = "toji".equals(charId) ? 17.0 : ("mahoraga".equals(charId) ? 16.0 : 14.0);
         var hpAttr = ally.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);
         if (hpAttr != null) hpAttr.setBaseValue(maxHp);
         var atkAttr = ally.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
@@ -600,13 +624,17 @@ public class JjkSurvivalQoL {
                 ally.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(GojoJJKMod.REG_EXECUTIONER_SWORD.get()));
                 ally.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(GojoJJKMod.REG_MAHORAGA_WHEEL.get()));
             }
+            case "toji" -> {
+                ally.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(GojoJJKMod.REG_INVERTED_SPEAR.get()));
+                ally.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(GojoJJKMod.REG_PLAYFUL_CLOUD.get()));
+            }
             default -> ally.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(GojoJJKMod.REG_INVERTED_SPEAR.get()));
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) ally.setDropChance(slot, 0.0F);
         ally.moveTo(player.getX() + 2.0, player.getY() + 0.1, player.getZ() + 2.0, player.getYRot(), 0.0F);
         level.addFreshEntity(ally);
         list.add(ally.getUUID());
-        int col = "yuta".equals(charId) ? 0xF472B6 : ("maki".equals(charId) ? 0x22C55E : ("mahoraga".equals(charId) ? 0xFFD84D : 0x2CE8FF));
+        int col = "toji".equals(charId) ? 0x34D399 : ("yuta".equals(charId) ? 0xF472B6 : ("maki".equals(charId) ? 0x22C55E : ("mahoraga".equals(charId) ? 0xFFD84D : 0x2CE8FF)));
         GojoJJKMod.sendVfx(level, GojoVfxRenderer.VFX_RING, ally.position().add(0, 0.25, 0), Vec3.ZERO, 0.6F, 5.2F, col, 0xFFFFFF, 18);
         level.playSound(null, ally.getX(), ally.getY(), ally.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.3F);
         player.displayClientMessage(Component.literal("§a✦ Đã triệu hồi " + label + " §7(Tối đa 2 đồng minh, tồn tại 3 phút)!"), true);

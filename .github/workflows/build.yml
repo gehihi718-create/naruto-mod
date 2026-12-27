@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,7 +47,7 @@ jobs:
           sed -i 's/^mod_id=.*/mod_id=gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_group_id=.*/mod_group_id=com.gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_name=.*/mod_name=JJK Satoru Gojo Mod/' mdk_temp/gradle.properties
-          sed -i 's/^mod_version=.*/mod_version=10.0.0/' mdk_temp/gradle.properties
+          sed -i 's/^mod_version=.*/mod_version=11.0.0/' mdk_temp/gradle.properties
 
       - name: Build Jar
         working-directory: mdk_temp
@@ -63,13 +66,17 @@ jobs:
             "assets/gojojjk/textures/gui/gojo_hud_icons.png"
             "assets/gojojjk/textures/gui/sukuna_hud_icons.png"
             "assets/gojojjk/textures/gui/yuta_hud_icons.png"
+            "assets/gojojjk/textures/gui/toji_hud_icons.png"
             "assets/gojojjk/textures/gui/cutin_gojo_eyes.png"
             "assets/gojojjk/textures/gui/cutin_purple.png"
             "assets/gojojjk/textures/gui/cutin_sukuna.png"
             "assets/gojojjk/textures/gui/cutin_honored.png"
             "assets/gojojjk/textures/gui/cutin_yuta.png"
+            "assets/gojojjk/textures/gui/cutin_toji.png"
             "assets/gojojjk/textures/gui/maps/map_1.png"
             "assets/gojojjk/textures/gui/maps/map_8.png"
+            "assets/gojojjk/textures/gui/maps/map_9.png"
+            "assets/gojojjk/textures/gui/maps/map_10.png"
             "assets/gojojjk/textures/entity/gojo.png"
             "assets/gojojjk/textures/entity/sukuna.png"
             "assets/gojojjk/textures/entity/mahoraga.png"
@@ -80,13 +87,16 @@ jobs:
             "assets/gojojjk/textures/item/kamutoke.png"
             "assets/gojojjk/textures/item/cursed_shard.png"
             "assets/gojojjk/textures/item/rika_ring.png"
+            "assets/gojojjk/textures/item/cursed_elixir.png"
             "assets/gojojjk/textures/models/armor/gojo_uniform_layer_1.png"
             "assets/gojojjk/textures/models/armor/sukuna_robe_layer_1.png"
             "data/gojojjk/recipes/playful_cloud.json"
             "data/gojojjk/recipes/sukuna_robe.json"
             "data/gojojjk/recipes/rika_ring.json"
+            "data/gojojjk/recipes/cursed_elixir.json"
             "assets/gojojjk/models/item/special_grade_chest.json"
             "assets/gojojjk/models/item/rika_ring.json"
+            "assets/gojojjk/models/item/cursed_elixir.json"
             "assets/gojojjk/textures/item/limitless_catalyst.png"
             "assets/gojojjk/textures/models/armor/gojo_blindfold_layer_1.png"
             "assets/gojojjk/lang/vi_vn.json"
@@ -103,8 +113,32 @@ jobs:
           done
           rm -f jar_contents.txt
 
-      - name: Upload built JAR artifact
+      - name: Prepare single playable JAR
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+          JAR_FILE=$(ls mdk_temp/build/libs/*.jar | grep -v -E 'sources|javadoc' | head -n 1)
+          cp "$JAR_FILE" dist/GojoJJK-1.20.1-v11.0.0.jar
+          COUNT=$(ls -1 dist/*.jar | wc -l)
+          echo "Single JAR count: $COUNT"
+          test "$COUNT" -eq 1
+          ls -lh dist/
+
+      - name: Upload single JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GojoMod-1.20.1
-          path: mdk_temp/build/libs/*.jar
+          name: GojoJJK-1.20.1-v11.0.0
+          path: dist/GojoJJK-1.20.1-v11.0.0.jar
+
+      - name: Publish single-file GitHub Release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release delete v11.0.0 --yes --cleanup-tag || true
+          gh release create v11.0.0 dist/GojoJJK-1.20.1-v11.0.0.jar \
+            --title "JJK v11.0.0 Ultimate Edition (1 file .jar duy nhất)" \
+            --notes "Tải ĐÚNG 1 FILE **GojoJJK-1.20.1-v11.0.0.jar** bỏ vào thư mục mods/ (Minecraft Forge 1.20.1)." \
+            --latest

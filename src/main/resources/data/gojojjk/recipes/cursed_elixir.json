@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "gojojjk:cursed_shard"
+    },
+    {
+      "item": "gojojjk:cursed_shard"
+    },
+    {
+      "item": "minecraft:glass_bottle"
+    }
+  ],
+  "result": {
+    "item": "gojojjk:cursed_elixir",
+    "count": 2
+  }
+}

@@ -27,6 +27,8 @@ public class GojoScreens {
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/cutin_sukuna.png");
     private static final ResourceLocation CUTIN_YUTA =
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/cutin_yuta.png");
+    private static final ResourceLocation CUTIN_TOJI =
+            new ResourceLocation(GojoJJKMod.MODID, "textures/gui/cutin_toji.png");
     private static final ResourceLocation[] MAP_PREVIEWS = {
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_1.png"),
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_2.png"),
@@ -36,6 +38,8 @@ public class GojoScreens {
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_6.png"),
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_7.png"),
             new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_8.png"),
+            new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_9.png"),
+            new ResourceLocation(GojoJJKMod.MODID, "textures/gui/maps/map_10.png"),
     };
 
     private static void playClick() {
@@ -80,7 +84,7 @@ public class GojoScreens {
     }
 
     // ========================================================================
-    // 1. BẢNG ĐIỀU KHIỂN JJK v10.0 (M) — 6 TAB TRỰC QUAN (FINALE)
+    // 1. BẢNG ĐIỀU KHIỂN JJK v11.0 (M) — 6 TAB ULTIMATE EDITION
     // ========================================================================
 
     public static class GojoMenuScreen extends Screen {
@@ -119,6 +123,8 @@ public class GojoScreens {
                 {"§fĐỉnh Băng", "0xFF93E8FF"},
                 {"§5Vô Lượng Cầu", "0xFFA855F7"},
                 {"§6Sendai", "0xFFFFAA22"},
+                {"§3Lăng Tinh", "0xFF38E8FF"},
+                {"§bĐỉnh Shinjuku", "0xFF60A5FA"},
         };
         private static final String[][] FORGE_LIST = {
                 {"Du Vân", "4 Mảnh", "0xFFFF2842"},
@@ -130,13 +136,15 @@ public class GojoScreens {
                 {"Bộ Giáp Gojo (4)", "10 Mảnh", "0xFF2CE8FF"},
                 {"Bộ Sukuna (4)", "10 Mảnh", "0xFFFF243C"},
                 {"Nhẫn Rika", "6 Mảnh", "0xFFFF66B8"},
+                {"Thánh Thủy (2)", "2 Mảnh", "0xFF38BDF8"},
         };
 
         private static final String[][] ALLY_LIST = {
                 {"gojo", "Gojo", "0xFF2CE8FF"},
                 {"yuta", "Yuta", "0xFFFF66B8"},
                 {"maki", "Maki", "0xFF22C55E"},
-                {"mahoraga", "Mahoraga", "0xFFFFD84D"},
+                {"mahoraga", "Maho", "0xFFFFD84D"},
+                {"toji", "Toji", "0xFF34D399"},
         };
 
         private static final String[][] SKILL_TREE_LIST = {
@@ -147,7 +155,7 @@ public class GojoScreens {
         };
 
         public GojoMenuScreen() {
-            super(Component.literal("JJK Command Menu v10.0"));
+            super(Component.literal("JJK Command Menu v11.0"));
         }
 
         @Override public boolean isPauseScreen() { return true; }
@@ -169,8 +177,9 @@ public class GojoScreens {
             this.renderBackground(g);
             boolean sukuna = (GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0;
             boolean yuta = (GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_YUTA_FORM) != 0;
-            int accent = yuta ? 0xFFFF66B8 : (sukuna ? 0xFFFF243C : 0xFF2CE8FF);
-            int accentDark = yuta ? 0xFF8C4A08 : (sukuna ? 0xFF7A0818 : 0xFF0055AA);
+            boolean toji = (GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_TOJI_FORM) != 0;
+            int accent = toji ? 0xFF34D399 : (yuta ? 0xFFFF66B8 : (sukuna ? 0xFFFF243C : 0xFF2CE8FF));
+            int accentDark = toji ? 0xFF065F46 : (yuta ? 0xFF8C4A08 : (sukuna ? 0xFF7A0818 : 0xFF0055AA));
             int px = panelX(), py = panelY();
 
             g.fill(px - 2, py - 2, px + PANEL_W + 2, py + PANEL_H + 2, 0xCC02060F);
@@ -180,8 +189,9 @@ public class GojoScreens {
 
             // Header with HD Logo
             g.blit(LOGO_TEX, px + 8, py + 6, 18, 18, 0.0F, 0.0F, 512, 512, 512, 512);
-            String title = yuta ? "§d§lJJK v10.0 • §eYUTA & RIKA"
-                    : (sukuna ? "§c§lJJK v10.0 • §4RYOMEN SUKUNA" : "§b§lJJK v10.0 • §fSATORU GOJO");
+            String title = toji ? "§a§lJJK v11.0 • §fTOJI FUSHIGURO"
+                    : (yuta ? "§d§lJJK v11.0 • §eYUTA & RIKA"
+                    : (sukuna ? "§c§lJJK v11.0 • §4RYOMEN SUKUNA" : "§b§lJJK v11.0 • §fSATORU GOJO"));
             g.drawString(font, title, px + 30, py + 11, 0xFFFFFF, true);
             g.drawString(font, "§8[M] Đóng", px + PANEL_W - 68, py + 11, 0x94A3B8, false);
 
@@ -214,38 +224,29 @@ public class GojoScreens {
 
         private void renderVesselTab(GuiGraphics g, int px, int by, int mx, int my, boolean sukuna) {
             boolean yuta = (GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_YUTA_FORM) != 0;
-            boolean gojo = !sukuna && !yuta;
-            g.drawString(font, "§7Chọn 1 trong §e3 Nhân Vật §7(chung 1 ô Hotbar • §e[G] §7đổi 5 chiêu)", px + 12, by, 0xCBD5E1, false);
-            int cardW = (PANEL_W - 28) / 3, cardH = 114;
+            boolean toji = (GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_TOJI_FORM) != 0;
+            boolean gojo = !sukuna && !yuta && !toji;
+            g.drawString(font, "§7Chọn 1 trong §e4 Nhân Vật §7(chung 1 ô Hotbar • §e[G] §7đổi 5 chiêu)", px + 12, by, 0xCBD5E1, false);
+            int cardW = (PANEL_W - 29) / 4, cardH = 114;
             int cy = by + 14;
-            int gx = px + 10, sx = gx + cardW + 4, yx = sx + cardW + 4;
-
-            // Gojo Card
-            drawCard(g, gx, cy, cardW, cardH, inRect(mx, my, gx, cy, cardW, cardH), gojo, 0xFF2CE8FF, 0xDD0A1424);
-            g.blit(CUTIN_GOJO, gx + 3, cy + 3, cardW - 6, 31, 0.0F, 0.0F, 512, 128, 512, 128);
-            g.drawString(font, "§b§lGOJO", gx + 6, cy + 38, 0xFFFFFF, true);
-            g.drawString(font, gojo ? "§a● ĐANG DÙNG" : "§7○ Chọn", gx + 6, cy + 50, 0xFFFFFF, false);
-            g.drawString(font, "§9• Thương • Hách", gx + 6, cy + 65, 0xDCE8FF, false);
-            g.drawString(font, "§5• Tử 200% • Vô Xứ", gx + 6, cy + 77, 0xDCE8FF, false);
-            g.drawString(font, "§7• [R] Vô Hạ Hạn", gx + 6, cy + 93, 0x94A3B8, false);
-
-            // Sukuna Card
-            drawCard(g, sx, cy, cardW, cardH, inRect(mx, my, sx, cy, cardW, cardH), sukuna, 0xFFFF243C, 0xDD190910);
-            g.blit(CUTIN_SUKUNA, sx + 3, cy + 3, cardW - 6, 31, 0.0F, 0.0F, 512, 128, 512, 128);
-            g.drawString(font, "§c§lSUKUNA", sx + 6, cy + 38, 0xFFFFFF, true);
-            g.drawString(font, sukuna ? "§a● ĐANG DÙNG" : "§7○ Chọn", sx + 6, cy + 50, 0xFFFFFF, false);
-            g.drawString(font, "§c• Giải • Trảm TG", gx + cardW + 10, cy + 65, 0xFFE2E2, false);
-            g.drawString(font, "§4• Fuga • Đền 3D", gx + cardW + 10, cy + 77, 0xFFE2E2, false);
-            g.drawString(font, "§7• [R] Chú Giáp", gx + cardW + 10, cy + 93, 0x94A3B8, false);
-
-            // Yuta & Rika Card
-            drawCard(g, yx, cy, cardW, cardH, inRect(mx, my, yx, cy, cardW, cardH), yuta, 0xFFFF66B8, 0xDD1B0C18);
-            g.blit(CUTIN_YUTA, yx + 3, cy + 3, cardW - 6, 31, 0.0F, 0.0F, 512, 128, 512, 128);
-            g.drawString(font, "§d§lYUTA & RIKA", yx + 6, cy + 38, 0xFFFFFF, true);
-            g.drawString(font, yuta ? "§a● ĐANG DÙNG" : "§7○ Chọn", yx + 6, cy + 50, 0xFFFFFF, false);
-            g.drawString(font, "§d• Ngôn Linh • Rika", yx + 6, cy + 65, 0xFCE7F3, false);
-            g.drawString(font, "§e• Love Beam • LĐ", yx + 6, cy + 77, 0xFCE7F3, false);
-            g.drawString(font, "§7• [R] Giáp Rika", yx + 6, cy + 93, 0x94A3B8, false);
+            String[] names = {"§b§lGOJO", "§c§lSUKUNA", "§d§lYUTA", "§a§lTOJI"};
+            String[] line1 = {"§9Thương • Hách", "§cGiải • Web", "§dNgôn • Rika", "§aMâu • Xích"};
+            String[] line2 = {"§5Tử • Vô Xứ", "§4Fuga • Đền", "§eBeam • LĐ", "§2Du Vân • Phá"};
+            String[] line3 = {"§7[R] Vô Hạn", "§7[R] Chú Giáp", "§7[R] Rika", "§7Miễn Burnout"};
+            int[] cols = {0xFF2CE8FF, 0xFFFF243C, 0xFFFF66B8, 0xFF34D399};
+            int[] bgs = {0xDD0A1424, 0xDD190910, 0xDD1B0C18, 0xDD081A14};
+            ResourceLocation[] banners = {CUTIN_GOJO, CUTIN_SUKUNA, CUTIN_YUTA, CUTIN_TOJI};
+            boolean[] activeArr = {gojo, sukuna, yuta, toji};
+            for (int i = 0; i < 4; i++) {
+                int cx = px + 10 + i * (cardW + 3);
+                drawCard(g, cx, cy, cardW, cardH, inRect(mx, my, cx, cy, cardW, cardH), activeArr[i], cols[i], bgs[i]);
+                g.blit(banners[i], cx + 3, cy + 3, cardW - 6, 26, 0.0F, 0.0F, 512, 128, 512, 128);
+                g.drawString(font, names[i], cx + 5, cy + 34, 0xFFFFFF, true);
+                g.drawString(font, activeArr[i] ? "§a● DÙNG" : "§7○ Chọn", cx + 5, cy + 46, 0xFFFFFF, false);
+                g.drawString(font, line1[i], cx + 5, cy + 62, 0xE2E8F0, false);
+                g.drawString(font, line2[i], cx + 5, cy + 75, 0xE2E8F0, false);
+                g.drawString(font, line3[i], cx + 5, cy + 92, 0x94A3B8, false);
+            }
 
             // Bottom quick settings
             int qy = cy + cardH + 14;
@@ -304,9 +305,9 @@ public class GojoScreens {
             }
             int ay = sy + 3 * (bh + 4) + 12;
             g.drawString(font, "§aĐồng Minh Solo §7(80 CE • tối đa 2 AI đi theo hỗ trợ):", px + 12, ay - 10, 0x94A3B8, false);
-            int aw = (PANEL_W - 20 - 12) / 4;
+            int aw = (PANEL_W - 20 - 12) / 5;
             for (int i = 0; i < ALLY_LIST.length; i++) {
-                int ax = px + 10 + i * (aw + 4);
+                int ax = px + 10 + i * (aw + 3);
                 int col = Integer.parseUnsignedInt(ALLY_LIST[i][2].substring(2), 16);
                 drawCard(g, ax, ay, aw, 24, inRect(mx, my, ax, ay, aw, 24), false, col, 0xDD0B1C1F);
                 g.drawCenteredString(font, "§a+ " + ALLY_LIST[i][1], ax + aw / 2, ay + 8, 0xFFFFFF);
@@ -314,10 +315,10 @@ public class GojoScreens {
         }
 
         private void renderMapTab(GuiGraphics g, int px, int by, int mx, int my) {
-            g.drawString(font, "§7Chọn 1 trong §e8 Bản Đồ JJK §7(tự lưu vị trí nhà Sinh Tồn!)", px + 12, by, 0xCBD5E1, false);
-            int cols = 4, cw = (PANEL_W - 20 - 12) / cols, ch = 58, sy = by + 13;
-            for (int i = 0; i < 8; i++) {
-                int x = px + 10 + (i % cols) * (cw + 4), y = sy + (i / cols) * (ch + 6);
+            g.drawString(font, "§7Chọn 1 trong §e10 Bản Đồ JJK §7(tự lưu vị trí nhà Sinh Tồn!)", px + 12, by, 0xCBD5E1, false);
+            int cols = 5, cw = (PANEL_W - 20 - 12) / cols, ch = 58, sy = by + 13;
+            for (int i = 0; i < 10; i++) {
+                int x = px + 10 + (i % cols) * (cw + 3), y = sy + (i / cols) * (ch + 6);
                 int col = Integer.parseUnsignedInt(MAP_LIST[i][1].substring(2), 16);
                 boolean hov = inRect(mx, my, x, y, cw, ch);
                 drawCard(g, x, y, cw, ch, hov, hov, col, 0xDD0B1222);
@@ -347,7 +348,7 @@ public class GojoScreens {
                 int col = Integer.parseUnsignedInt(SKILL_TREE_LIST[i][2].substring(2), 16);
                 drawCard(g, sx, sy0, sw, 26, inRect(mx, my, sx, sy0, sw, 26), lv >= 5, col, 0xDD0A1322);
                 g.drawString(font, "§f" + SKILL_TREE_LIST[i][0], sx + 5, sy0 + 4, 0xFFFFFF, false);
-                g.drawString(font, lv >= 5 ? "§aMAX" : "§eLv" + lv + "/5 §d(" + (2 + lv) + "M)", sx + 5, sy0 + 15, 0xD8B4FE, false);
+                g.drawString(font, lv >= 5 ? "§aMAX" : "§eLv" + lv + "/5 §d(" + (2 + lv * 2) + "M)", sx + 5, sy0 + 15, 0xD8B4FE, false);
             }
 
             // Middle: 1-Click Forge (9 items including Nhẫn Rika)
@@ -448,11 +449,11 @@ public class GojoScreens {
             }
             int by = py + 53;
             if (tab == 0) {
-                int cardW = (PANEL_W - 28) / 3, cy = by + 14;
-                for (int i = 0; i < 3; i++) {
-                    if (inRect(mx, my, px + 10 + i * (cardW + 4), cy, cardW, 114)) {
+                int cardW = (PANEL_W - 29) / 4, cy = by + 14;
+                for (int i = 0; i < 4; i++) {
+                    if (inRect(mx, my, px + 10 + i * (cardW + 3), cy, cardW, 114)) {
                         sendMenu(GojoJJKMod.MENU_SWITCH_FORM, i, "");
-                        playChime(i == 2 ? 1.55F : (i == 1 ? 0.65F : 1.3F));
+                        playChime(i == 3 ? 0.9F : (i == 2 ? 1.55F : (i == 1 ? 0.65F : 1.3F)));
                         return true;
                     }
                 }
@@ -484,16 +485,16 @@ public class GojoScreens {
                         sendMenu(GojoJJKMod.MENU_SUMMON_BOSS, 0, BOSS_LIST[i][0]); playChime(0.8F); this.onClose(); return true;
                     }
                 }
-                int ay = sy + 3 * (bh + 4) + 12, aw = (PANEL_W - 20 - 12) / 4;
+                int ay = sy + 3 * (bh + 4) + 12, aw = (PANEL_W - 20 - 12) / 5;
                 for (int i = 0; i < ALLY_LIST.length; i++) {
-                    if (inRect(mx, my, px + 10 + i * (aw + 4), ay, aw, 24)) {
+                    if (inRect(mx, my, px + 10 + i * (aw + 3), ay, aw, 24)) {
                         sendMenu(GojoJJKMod.MENU_SUMMON_ALLY, 0, ALLY_LIST[i][0]); playChime(1.35F); this.onClose(); return true;
                     }
                 }
             } else if (tab == 3) {
-                int cols = 4, cw = (PANEL_W - 20 - 12) / cols, ch = 58, sy = by + 13;
-                for (int i = 0; i < 8; i++) {
-                    if (inRect(mx, my, px + 10 + (i % cols) * (cw + 4), sy + (i / cols) * (ch + 6), cw, ch)) {
+                int cols = 5, cw = (PANEL_W - 20 - 12) / cols, ch = 58, sy = by + 13;
+                for (int i = 0; i < 10; i++) {
+                    if (inRect(mx, my, px + 10 + (i % cols) * (cw + 3), sy + (i / cols) * (ch + 6), cw, ch)) {
                         sendMenu(GojoJJKMod.MENU_WARP_MAP, i + 1, ""); playChime(1.2F); this.onClose(); return true;
                     }
                 }

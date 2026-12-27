@@ -4,12 +4,12 @@ license="MIT"
 
 [[mods]]
 modId="gojojjk"
-version="10.0.0"
-displayName="JJK: Gojo • Sukuna • Yuta v10.0 (Grand Finale)"
+version="11.0.0"
+displayName="JJK: Gojo • Sukuna • Yuta • Toji v11.0"
 logoFile="gojo_logo.png"
 logoBlur=false
 authors="Honored One Dev"
-description="""JJK v10.0.0 Grand Finale: Modpack artwork (pack.png & 1024x512 Trinity banner), 3rd Playable Character Yuta & Rika with 5 3D skills & HD cut-in, Rika's Promise Ring (+25% DMG), Friendly AI Allies (Gojo/Yuta/Maki/Mahoraga) for solo play, 4-Branch Permanent Skill Tree, [M] 6-Tab Anime GUI, 21 HD 128x128 skins, 8 JJK Maps, and zero-crash survival QoL."""
+description="""JJK v11.0.0 Ultimate Edition: 4-Legend Quartet art (pack.png & 1024x512 banner), 4th Playable Character Toji Fushiguro (5 3D skills, CT Burnout immunity, -50% CE), 10 Playable JJK Maps (+Tomb of the Star & Shinjuku Rooftop), Cursed Energy Elixir (full HP/CE + clear Burnout), Instant Crop Replant, 5 Solo AI Allies, fixed 4-bit Skill Tree, and single-JAR release!"""
 
 [[dependencies.gojojjk]]
     modId="forge"

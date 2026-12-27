@@ -183,7 +183,8 @@ public class GojoVfxRenderer {
         if ((flags & GojoJJKMod.FLAG_HUD_HIDDEN) == 0) {
             boolean isSuk = (flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0;
             boolean isYuta = (flags & GojoJJKMod.FLAG_YUTA_FORM) != 0;
-            int auraCol = isYuta ? 0xF472B6 : (isSuk ? 0xFF203A : 0x22D8FF);
+            boolean isToji = (flags & GojoJJKMod.FLAG_TOJI_FORM) != 0;
+            int auraCol = isToji ? 0x34D399 : (isYuta ? 0xF472B6 : (isSuk ? 0xFF203A : 0x22D8FF));
             drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.08F, (float) p.z, 0.72F, 0.86F, 22, auraCol, 0.34F);
             for (int i = 0; i < 4; i++) {
                 float a = time * 0.10F + i * (float) (Math.PI * 0.5);
@@ -201,7 +202,11 @@ public class GojoVfxRenderer {
         }
         if ((flags & GojoJJKMod.FLAG_INFINITY) != 0) {
             float cy = (float) p.y + 1.0F;
-            if ((flags & GojoJJKMod.FLAG_YUTA_FORM) != 0) {
+            if ((flags & GojoJJKMod.FLAG_TOJI_FORM) != 0) {
+                drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.10F, (float) p.z, 1.05F, 1.32F, 24, 0x34D399, 0.56F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.46F, 0.055F, 24, 0.65F, time * 0.16F, 0x34D399, 0.78F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.56F, 0.045F, 24, -0.65F, -time * 0.14F, 0xE2E8F0, 0.60F);
+            } else if ((flags & GojoJJKMod.FLAG_YUTA_FORM) != 0) {
                 drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.10F, (float) p.z, 1.05F, 1.34F, 24, 0xF472B6, 0.58F);
                 drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.48F, 0.055F, 24, 0.62F, time * 0.11F, 0xF472B6, 0.74F);
                 drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.56F, 0.045F, 24, -0.62F, -time * 0.09F, 0xFFD84D, 0.56F);
@@ -519,8 +524,12 @@ public class GojoVfxRenderer {
                 drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.15F, 1.48F, 22, 0x22C55E, 0.62F);
                 drawTiltedRing(buf, mat, fx, fy + h * 0.52F, fz, 1.38F, 0.05F, 20, -0.45F, time * 0.14F, 0x86EFAC, 0.58F);
                 rendered++;
+            } else if (name.contains("TOJI")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.15F, 1.48F, 22, 0x34D399, 0.64F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.54F, fz, 1.42F, 0.05F, 20, 0.52F, time * 0.15F, 0xE2E8F0, 0.62F);
+                rendered++;
             } else if (name.contains("MAHITO") || name.contains("HANAMI") || name.contains("CHOSO")
-                    || name.contains("NAOYA") || name.contains("TOJI")) {
+                    || name.contains("NAOYA")) {
                 int col = name.contains("MAHITO") ? 0xB84DFF
                         : (name.contains("HANAMI") ? 0x34D399
                         : (name.contains("CHOSO") ? 0xE6152A : 0xDCE8FF));

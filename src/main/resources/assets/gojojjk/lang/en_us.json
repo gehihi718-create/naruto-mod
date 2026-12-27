@@ -1,6 +1,6 @@
 {
-  "itemGroup.gojojjk.gojo_tab": "JJK: Gojo • Sukuna • Yuta v10.0",
-  "key.categories.gojojjk": "JJK: Gojo • Sukuna • Yuta v10.0",
+  "itemGroup.gojojjk.gojo_tab": "JJK: Gojo • Sukuna • Yuta • Toji v11.0",
+  "key.categories.gojojjk": "JJK: Gojo • Sukuna • Yuta • Toji v11.0",
   "entity.gojojjk.jjk_character": "JJK Character / Cursed Spirit",
   "item.gojojjk.cursed_shard": "Cursed Energy Shard",
   "item.gojojjk.playful_cloud": "Playful Cloud",
@@ -40,5 +40,6 @@
   "item.gojojjk.mahoraga_wheel": "Mahoraga's Dharma Wheel",
   "item.gojojjk.sukuna_finger": "Ryomen Sukuna's Finger",
   "item.gojojjk.special_grade_chest": "Special Grade Cursed Chest",
-  "item.gojojjk.rika_ring": "Rika's Promise Ring (+25% DMG)"
+  "item.gojojjk.rika_ring": "Rika's Promise Ring (+25% DMG)",
+  "item.gojojjk.cursed_elixir": "Cursed Energy Elixir (Full HP & CE)"
 }

@@ -32,6 +32,8 @@ public class JjkMapBuilder {
     public static final int MAP_ICE_PEAK = 6;
     public static final int MAP_VOID_SANCTUARY = 7;
     public static final int MAP_SENDAI_COLONY = 8;
+    public static final int MAP_TOMB_STAR = 9;
+    public static final int MAP_SHINJUKU_SKY = 10;
 
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final Random RNG = new Random();
@@ -41,7 +43,7 @@ public class JjkMapBuilder {
     }
 
     public static void warpToMap(ServerPlayer player, int mapId) {
-        int id = Math.max(1, Math.min(8, mapId));
+        int id = Math.max(1, Math.min(10, mapId));
         CompoundTag data = GojoJJKMod.getSurvivalData(player);
         // Save player's real survival home if they aren't already inside an arena zone
         if (player.getX() < 2200 || player.getY() < 110) {
@@ -73,7 +75,9 @@ public class JjkMapBuilder {
             case MAP_DAGON_BEACH -> "§b§l🏝 BÃI BIỂN DAGON";
             case MAP_ICE_PEAK -> "§3§l❄ ĐỈNH BĂNG URAUME";
             case MAP_VOID_SANCTUARY -> "§5§l🌌 VÔ LƯỢNG TINH CẦU";
-            default -> "§6§l🌇 TỬ DIỆT SENDAI";
+            case MAP_SENDAI_COLONY -> "§6§l🌇 TỬ DIỆT SENDAI";
+            case MAP_TOMB_STAR -> "§3§l🏛 LĂNG MỘ TINH CUNG";
+            default -> "§b§l🏙 ĐỈNH THÁP SHINJUKU";
         };
         String sub = "§7Dùng §e[M] → Bản Đồ → Về Nhà §7để quay lại sinh tồn bất cứ lúc nào!";
         GojoJJKMod.sendTitle(player, title, sub, 6, 52, 12);
@@ -121,7 +125,9 @@ public class JjkMapBuilder {
             case MAP_DAGON_BEACH -> buildDagonBeach(lvl, ox, oy, oz, r);
             case MAP_ICE_PEAK -> buildIcePeak(lvl, ox, oy, oz, r);
             case MAP_VOID_SANCTUARY -> buildVoidSanctuary(lvl, ox, oy, oz, r);
-            default -> buildSendaiColony(lvl, ox, oy, oz, r);
+            case MAP_SENDAI_COLONY -> buildSendaiColony(lvl, ox, oy, oz, r);
+            case MAP_TOMB_STAR -> buildTombStar(lvl, ox, oy, oz, r);
+            default -> buildShinjukuSky(lvl, ox, oy, oz, r);
         }
     }
 
@@ -374,6 +380,68 @@ public class JjkMapBuilder {
         }
         placeLootChest(lvl, new BlockPos(ox - 12, oy + 5, oz - 12), 7, true);
         placeLootChest(lvl, new BlockPos(ox + 12, oy + 5, oz + 12), 7, true);
+    }
+
+    private static void buildTombStar(ServerLevel lvl, int ox, int oy, int oz, int r) {
+        BlockState mossy = Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
+        BlockState tile = Blocks.DEEPSLATE_TILES.defaultBlockState();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                boolean canal = (Math.abs(dx) == 5 || Math.abs(dz) == 5) && Math.abs(dx) <= 16 && Math.abs(dz) <= 16;
+                if (canal) {
+                    set(lvl, ox + dx, oy - 2, oz + dz, Blocks.SEA_LANTERN.defaultBlockState());
+                    set(lvl, ox + dx, oy - 1, oz + dz, Blocks.WATER.defaultBlockState());
+                } else {
+                    set(lvl, ox + dx, oy - 1, oz + dz, ((dx + dz) % 2 == 0) ? mossy : tile);
+                }
+            }
+        }
+        // 8 mossy sanctuary pillars with soul lanterns
+        int[][] pillars = {{-12, -12}, {-12, 0}, {-12, 12}, {0, -12}, {0, 12}, {12, -12}, {12, 0}, {12, 12}};
+        for (int[] pp : pillars) {
+            for (int dy = 0; dy < 7; dy++) {
+                set(lvl, ox + pp[0], oy + dy, oz + pp[1], dy == 6 ? Blocks.CHISELED_STONE_BRICKS.defaultBlockState() : mossy);
+            }
+            set(lvl, ox + pp[0], oy + 7, oz + pp[1], Blocks.SOUL_LANTERN.defaultBlockState());
+        }
+        // Elevated central ritual altar
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                set(lvl, ox + dx, oy, oz + dz, (dx == 0 && dz == 0) ? Blocks.SEA_LANTERN.defaultBlockState() : tile);
+            }
+        }
+        placeLootChest(lvl, new BlockPos(ox, oy + 1, oz), 10, true);
+    }
+
+    private static void buildShinjukuSky(ServerLevel lvl, int ox, int oy, int oz, int r) {
+        BlockState deck = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
+        BlockState pad = Blocks.BLACK_CONCRETE.defaultBlockState();
+        BlockState mark = Blocks.YELLOW_CONCRETE.defaultBlockState();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                boolean rim = Math.abs(dx) == r || Math.abs(dz) == r;
+                if (rim) {
+                    set(lvl, ox + dx, oy - 1, oz + dz, deck);
+                    set(lvl, ox + dx, oy, oz + dz, Blocks.IRON_BARS.defaultBlockState());
+                    continue;
+                }
+                double d = Math.sqrt(dx * dx + dz * dz);
+                boolean hBar = ((Math.abs(dx) == 3 && Math.abs(dz) <= 4) || (dz == 0 && Math.abs(dx) <= 3));
+                boolean circle = d >= 7.0 && d <= 8.2;
+                set(lvl, ox + dx, oy - 1, oz + dz, (hBar || circle) ? mark : (d < 8.5 ? pad : deck));
+            }
+        }
+        // 4 neon beacon corner towers (Cyan left, Crimson right)
+        int[][] towers = {{-18, -18}, {18, -18}, {-18, 18}, {18, 18}};
+        for (int i = 0; i < towers.length; i++) {
+            int tx = ox + towers[i][0], tz = oz + towers[i][1];
+            BlockState glass = (i % 2 == 0) ? Blocks.CYAN_STAINED_GLASS.defaultBlockState() : Blocks.RED_STAINED_GLASS.defaultBlockState();
+            for (int dy = 0; dy < 9; dy++) {
+                set(lvl, tx, oy + dy, tz, dy % 2 == 0 ? glass : Blocks.BLACK_CONCRETE.defaultBlockState());
+            }
+            set(lvl, tx, oy + 9, tz, Blocks.SEA_LANTERN.defaultBlockState());
+        }
+        placeLootChest(lvl, new BlockPos(ox, oy, oz - 15), 10, true);
     }
 
     private static void buildToriiGate(ServerLevel lvl, int ox, int oy, int oz, int halfW, int h, BlockState mat) {

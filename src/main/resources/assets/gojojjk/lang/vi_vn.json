@@ -1,6 +1,6 @@
 {
-  "itemGroup.gojojjk.gojo_tab": "JJK: Gojo • Sukuna • Yuta v10.0",
-  "key.categories.gojojjk": "JJK: Gojo • Sukuna • Yuta v10.0",
+  "itemGroup.gojojjk.gojo_tab": "JJK: Gojo • Sukuna • Yuta • Toji v11.0",
+  "key.categories.gojojjk": "JJK: Gojo • Sukuna • Yuta • Toji v11.0",
   "entity.gojojjk.jjk_character": "Nhân Vật / Chú Linh JJK",
   "item.gojojjk.cursed_shard": "Mảnh Chú Lực (Cursed Shard)",
   "item.gojojjk.playful_cloud": "Chú Cụ: Du Vân (Playful Cloud)",
@@ -40,5 +40,6 @@
   "item.gojojjk.mahoraga_wheel": "Bánh Xe Thích Nghi Mahoraga",
   "item.gojojjk.sukuna_finger": "Ngón Tay Ryomen Sukuna",
   "item.gojojjk.special_grade_chest": "Rương Chú Cụ Đặc Cấp",
-  "item.gojojjk.rika_ring": "Nhẫn Hứa Hôn Của Rika (+25% DMG)"
+  "item.gojojjk.rika_ring": "Nhẫn Hứa Hôn Của Rika (+25% DMG)",
+  "item.gojojjk.cursed_elixir": "Thánh Thủy Chú Lực (Hồi 100% Máu & CE)"
 }
