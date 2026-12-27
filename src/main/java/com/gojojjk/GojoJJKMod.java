@@ -144,10 +144,10 @@ import java.util.function.Supplier;
 public class GojoJJKMod {
 
     public static final String MODID = "gojojjk";
-    private static final String PROTOCOL_VERSION = "80";
+    private static final String PROTOCOL_VERSION = "81";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "hud_sync_v80"),
+            new ResourceLocation(MODID, "hud_sync_v81"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -197,6 +197,12 @@ public class GojoJJKMod {
     static final int MENU_WARP_MAP = 14;
     static final int MENU_RETURN_HOME = 15;
     static final int MENU_SPAWN_SHRINE_HERE = 16;
+    static final int MENU_TOGGLE_VEIN = 17;
+    static final int MENU_TOGGLE_AUTOSMELT = 18;
+    static final int MENU_TOGGLE_MAGNET = 19;
+    static final int MENU_TOGGLE_KEEPINV = 20;
+    static final int MENU_REPAIR_HELD = 21;
+    static final int MENU_SPAWN_SUPPLY_DROP = 22;
 
     // Định danh kỹ năng & trang bị Satoru Gojo v5.0
     private static final String SKILL_LIMITLESS = "limitless_catalyst";
@@ -249,6 +255,9 @@ public class GojoJJKMod {
     static final int FLAG_TELEKINESIS = 1 << 15;
     static final int FLAG_SUKUNA_FORM = 1 << 16;
     static final int FLAG_BEAM_CLASH = 1 << 17;
+    static final int FLAG_VEIN_OFF = 1 << 18;
+    static final int FLAG_SMELT_OFF = 1 << 19;
+    static final int FLAG_MAGNET_OFF = 1 << 20;
 
     // Mã Cutscene Anime Letterbox (Client 2D - 0% lag)
     private static final int CUTSCENE_NONE = 0;
@@ -914,12 +923,12 @@ public class GojoJJKMod {
         return MAX_CE + getFingersEaten(player) * 20;
     }
 
-    private static int getCE(Player player) {
+    static int getCE(Player player) {
         int max = getMaxCE(player);
         return Math.min(max, PLAYER_CE.computeIfAbsent(player.getUUID(), id -> max));
     }
 
-    private static void setCE(Player player, int amount) {
+    static void setCE(Player player, int amount) {
         PLAYER_CE.put(player.getUUID(), Math.max(0, Math.min(getMaxCE(player), amount)));
     }
 
@@ -1149,7 +1158,7 @@ public class GojoJJKMod {
         return persistent.getCompound(NBT_PLAYER_ROOT);
     }
 
-    private static int getSorcererGrade(Player player) {
+    static int getSorcererGrade(Player player) {
         return Math.max(1, getSurvivalData(player).getInt(NBT_GRADE));
     }
 
@@ -1403,6 +1412,9 @@ public class GojoJJKMod {
             if (ACTIVE_TELEKINESIS.containsKey(uuid)) flags |= FLAG_TELEKINESIS;
             boolean sukunaForm = isSukunaForm(player);
             if (sukunaForm) flags |= FLAG_SUKUNA_FORM;
+            if (JjkSurvivalQoL.VEIN_DISABLED.contains(uuid)) flags |= FLAG_VEIN_OFF;
+            if (JjkSurvivalQoL.SMELT_DISABLED.contains(uuid)) flags |= FLAG_SMELT_OFF;
+            if (JjkSurvivalQoL.MAGNET_DISABLED.contains(uuid)) flags |= FLAG_MAGNET_OFF;
 
             int clashScore = 0;
             BeamClashTask beamClash = ACTIVE_BEAM_CLASHES.get(uuid);
@@ -1581,6 +1593,24 @@ public class GojoJJKMod {
                 case MENU_WARP_MAP -> JjkMapBuilder.warpToMap(player, arg);
                 case MENU_RETURN_HOME -> JjkMapBuilder.returnHome(player);
                 case MENU_SPAWN_SHRINE_HERE -> JjkMapBuilder.spawnSurvivalCursedShrine(player.serverLevel(), player, true);
+                case MENU_TOGGLE_VEIN -> {
+                    UUID uid = player.getUUID();
+                    if (!JjkSurvivalQoL.VEIN_DISABLED.remove(uid)) JjkSurvivalQoL.VEIN_DISABLED.add(uid);
+                    syncHudToClient(player, FLASH_NONE, 0);
+                }
+                case MENU_TOGGLE_AUTOSMELT -> {
+                    UUID uid = player.getUUID();
+                    if (!JjkSurvivalQoL.SMELT_DISABLED.remove(uid)) JjkSurvivalQoL.SMELT_DISABLED.add(uid);
+                    syncHudToClient(player, FLASH_NONE, 0);
+                }
+                case MENU_TOGGLE_MAGNET -> {
+                    UUID uid = player.getUUID();
+                    if (!JjkSurvivalQoL.MAGNET_DISABLED.remove(uid)) JjkSurvivalQoL.MAGNET_DISABLED.add(uid);
+                    syncHudToClient(player, FLASH_NONE, 0);
+                }
+                case MENU_TOGGLE_KEEPINV -> JjkSurvivalQoL.toggleKeepInventory(player);
+                case MENU_REPAIR_HELD -> JjkSurvivalQoL.repairHeldAndArmor(player);
+                case MENU_SPAWN_SUPPLY_DROP -> JjkSurvivalQoL.spawnSupplyDrop(player, true);
                 default -> { }
             }
         } catch (Exception e) {
@@ -1790,7 +1820,7 @@ public class GojoJJKMod {
         }
     }
 
-    private static void addSurvivalMasteryXp(ServerPlayer player, int amount) {
+    static void addSurvivalMasteryXp(ServerPlayer player, int amount) {
         CompoundTag data = getSurvivalData(player);
         int newXp = data.getInt(NBT_XP) + amount;
         int grade = Math.max(1, data.getInt(NBT_GRADE));
@@ -3599,6 +3629,7 @@ public class GojoJJKMod {
             if (time % 200 == 0) {
                 JjkMapBuilder.tickNaturalLandmarks(player);
             }
+            JjkSurvivalQoL.tickPlayer(player);
 
             // Trạng thái Honored One (bay lơ lửng 15s + hào quang vàng-xanh)
             Long honoredUntil = HONORED_ONE_UNTIL.get(uuid);

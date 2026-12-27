@@ -1,0 +1,344 @@
+package com.gojojjk;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Queue;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Jujutsu Sorcerer survival passives, Vein Miner, Tree Capitator, Auto-Smelt,
+ * Cursed Magnet, Supply Drops & anti-grind QoL (all toggleable in [K] Menu).
+ */
+@Mod.EventBusSubscriber(modid = GojoJJKMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+public class JjkSurvivalQoL {
+
+    public static final Set<UUID> VEIN_DISABLED = ConcurrentHashMap.newKeySet();
+    public static final Set<UUID> SMELT_DISABLED = ConcurrentHashMap.newKeySet();
+    public static final Set<UUID> MAGNET_DISABLED = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> MINING_BUSY = ConcurrentHashMap.newKeySet();
+    private static final Random RNG = new Random();
+
+    private static final int MAX_ORE_VEIN = 48;
+    private static final int MAX_TREE_LOGS = 64;
+
+    public static void tickPlayer(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        long time = level.getGameTime();
+        UUID uuid = player.getUUID();
+        int grade = GojoJJKMod.getSorcererGrade(player);
+        int ce = GojoJJKMod.getCE(player);
+
+        // 1. Always-on Jujutsu Sorcerer Passives (every 40 ticks)
+        if (time % 40 == 0) {
+            int hasteAmp = grade >= 3 ? 1 : 0;
+            int jumpAmp = grade >= 3 ? 1 : 0;
+            player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, 120, hasteAmp, true, false));
+            player.addEffect(new MobEffectInstance(MobEffects.JUMP, 120, jumpAmp, true, false));
+            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false));
+
+            if (grade >= 3) {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 120, 0, true, false));
+                if (ce >= 80) {
+                    player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 120, 0, true, false));
+                }
+                // Cursed Satiety: spend tiny CE instead of stopping to eat every minute
+                if (player.getFoodData().getFoodLevel() < 18 && ce >= 120) {
+                    player.getFoodData().setFoodLevel(Math.min(20, player.getFoodData().getFoodLevel() + 1));
+                    player.getFoodData().setSaturation(Math.min(20.0F, player.getFoodData().getSaturationLevel() + 1.5F));
+                }
+            }
+            if (grade >= 5) {
+                player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 0, true, false));
+            }
+        }
+
+        // Cursed Energy fall cushion at Grade 5+
+        if (grade >= 5 && player.fallDistance > 4.0F && ce >= 20 && player.getDeltaMovement().y < -0.5) {
+            if (player.onGround() || !level.getBlockState(player.blockPosition().below(2)).isAir()) {
+                player.fallDistance = 0.0F;
+                GojoJJKMod.setCE(player, Math.max(0, ce - 10));
+                GojoJJKMod.sendVfx(level, GojoVfxRenderer.VFX_RING, player.position().add(0, 0.2, 0),
+                        Vec3.ZERO, 0.4F, 2.8F, 0x2CE8FF, 0xFFFFFF, 10);
+            }
+        }
+
+        // 2. Cursed Magnet (every 8 ticks)
+        if (time % 8 == 0 && !MAGNET_DISABLED.contains(uuid)) {
+            AABB area = player.getBoundingBox().inflate(7.5);
+            Vec3 target = player.position().add(0, 0.9, 0);
+            for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area, e -> e.isAlive() && !e.hasPickUpDelay())) {
+                Vec3 dir = target.subtract(item.position());
+                if (dir.lengthSqr() > 0.25) {
+                    item.setDeltaMovement(dir.normalize().scale(0.55));
+                    item.hurtMarked = true;
+                }
+            }
+            for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, area, ExperienceOrb::isAlive)) {
+                Vec3 dir = target.subtract(orb.position());
+                if (dir.lengthSqr() > 0.25) {
+                    orb.setDeltaMovement(dir.normalize().scale(0.60));
+                    orb.hurtMarked = true;
+                }
+            }
+        }
+
+        // 3. Periodic Cursed Supply Drop in Overworld Survival (~every 3 minutes)
+        if (time % 3600 == 1800 && level == player.server.overworld()
+                && player.getX() < 2200 && !player.isCreative()) {
+            spawnSupplyDrop(player, false);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getPlayer() instanceof ServerPlayer player)) {
+            return;
+        }
+        UUID uuid = player.getUUID();
+        // Hold Shift to mine a single block normally
+        if (player.isShiftKeyDown() || VEIN_DISABLED.contains(uuid) || MINING_BUSY.contains(uuid)) {
+            return;
+        }
+
+        BlockState originState = event.getState();
+        boolean isOre = isOreBlock(originState);
+        boolean isLog = !isOre && originState.is(BlockTags.LOGS);
+        if (!isOre && !isLog) {
+            return;
+        }
+
+        BlockPos originPos = event.getPos();
+        Block targetBlock = originState.getBlock();
+        int maxCount = isOre ? MAX_ORE_VEIN : MAX_TREE_LOGS;
+        List<BlockPos> cluster = findConnected(level, originPos, targetBlock, maxCount);
+        boolean smelt = isOre && !SMELT_DISABLED.contains(uuid);
+        // If only 1 ore and auto-smelt is disabled, let vanilla handle it with zero overhead
+        if (cluster.size() <= 1 && !smelt) {
+            return;
+        }
+
+        MINING_BUSY.add(uuid);
+        try {
+            event.setCanceled(true);
+            ItemStack tool = player.getMainHandItem();
+            boolean creative = player.isCreative();
+            int broken = 0;
+            int totalXp = 0;
+            int toolDamageCount = 0;
+
+            for (BlockPos p : cluster) {
+                BlockState st = level.getBlockState(p);
+                if (st.getBlock() != targetBlock) continue;
+                BlockEntity be = level.getBlockEntity(p);
+                List<ItemStack> drops = Block.getDrops(st, level, p, be, player, tool);
+                if (!creative) {
+                    for (ItemStack raw : drops) {
+                        ItemStack out = smelt ? autoSmelt(raw) : raw;
+                        giveOrDrop(player, out);
+                    }
+                    if (isOre) {
+                        totalXp += Math.max(1, st.getExpDrop(level, level.getRandom(), p, 0, 0));
+                    }
+                }
+                level.removeBlock(p, false);
+                broken++;
+                if (!creative && tool.isDamageableItem() && broken % (isOre ? 3 : 4) == 0) {
+                    toolDamageCount++;
+                }
+            }
+
+            if (broken <= 0) return;
+
+            if (!creative && toolDamageCount > 0 && tool.isDamageableItem()) {
+                int remain = tool.getMaxDamage() - tool.getDamageValue();
+                int safeDmg = Math.max(0, Math.min(toolDamageCount, remain - 2));
+                if (safeDmg > 0) {
+                    tool.hurtAndBreak(safeDmg, player, pl -> pl.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+                }
+            }
+
+            if (totalXp > 0) {
+                player.giveExperiencePoints(totalXp);
+            }
+
+            if (isOre) {
+                int masteryXp = broken * 3;
+                GojoJJKMod.addSurvivalMasteryXp(player, masteryXp);
+                if (RNG.nextFloat() < 0.25F) {
+                    int bonusShards = 1 + RNG.nextInt(2);
+                    giveOrDrop(player, new ItemStack(GojoJJKMod.REG_CURSED_SHARD.get(), bonusShards));
+                }
+                GojoJJKMod.sendVfx(level, GojoVfxRenderer.VFX_RING, Vec3.atCenterOf(originPos),
+                        Vec3.ZERO, 0.4F, Math.min(6.0F, 1.5F + broken * 0.22F),
+                        smelt ? 0xFF9922 : 0x2CE8FF, 0xFFFFFF, 14);
+                level.playSound(null, originPos.getX(), originPos.getY(), originPos.getZ(),
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.35F);
+                player.displayClientMessage(Component.literal(
+                        "§b⛏ Đào Chuỗi" + (smelt ? " §6(+Tự Nung)" : "") + ": §e" + broken + " quặng §a(+" + masteryXp + " XP Chú Thuật)"), true);
+            } else {
+                GojoJJKMod.sendVfx(level, GojoVfxRenderer.VFX_RING, Vec3.atCenterOf(originPos),
+                        Vec3.ZERO, 0.4F, 4.2F, 0x34D399, 0xFFFFFF, 12);
+                level.playSound(null, originPos.getX(), originPos.getY(), originPos.getZ(),
+                        SoundEvents.WOOD_BREAK, SoundSource.PLAYERS, 1.0F, 1.1F);
+                player.displayClientMessage(Component.literal("§a🪓 Đốn Cây: §e" + broken + " khối gỗ"), true);
+            }
+        } finally {
+            MINING_BUSY.remove(uuid);
+        }
+    }
+
+    private static boolean isOreBlock(BlockState state) {
+        return state.is(Tags.Blocks.ORES) || state.is(Blocks.ANCIENT_DEBRIS);
+    }
+
+    private static List<BlockPos> findConnected(ServerLevel level, BlockPos start, Block targetBlock, int maxCount) {
+        List<BlockPos> result = new ArrayList<>();
+        Set<BlockPos> visited = new HashSet<>();
+        Queue<BlockPos> queue = new ArrayDeque<>();
+        visited.add(start);
+        queue.add(start);
+        while (!queue.isEmpty() && result.size() < maxCount) {
+            BlockPos cur = queue.poll();
+            result.add(cur);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+                        BlockPos next = cur.offset(dx, dy, dz);
+                        if (!visited.contains(next) && level.getBlockState(next).getBlock() == targetBlock) {
+                            visited.add(next);
+                            queue.add(next);
+                            if (visited.size() >= maxCount) break;
+                        }
+                    }
+                    if (visited.size() >= maxCount) break;
+                }
+                if (visited.size() >= maxCount) break;
+            }
+        }
+        return result;
+    }
+
+    private static ItemStack autoSmelt(ItemStack stack) {
+        Item item = stack.getItem();
+        Item out = null;
+        if (item == Items.RAW_IRON) out = Items.IRON_INGOT;
+        else if (item == Items.RAW_GOLD) out = Items.GOLD_INGOT;
+        else if (item == Items.RAW_COPPER) out = Items.COPPER_INGOT;
+        else if (item == Items.ANCIENT_DEBRIS.asItem()) out = Items.NETHERITE_SCRAP;
+        return out == null ? stack : new ItemStack(out, stack.getCount());
+    }
+
+    private static void giveOrDrop(ServerPlayer player, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+    }
+
+    public static void toggleKeepInventory(ServerPlayer player) {
+        GameRules.BooleanValue rule = player.server.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY);
+        boolean next = !rule.get();
+        rule.set(next, player.server);
+        player.sendSystemMessage(Component.literal("§b[Sinh Tồn] §fGiữ đồ khi chết (keepInventory): " + (next ? "§aBẬT" : "§cTẮT")));
+    }
+
+    public static void repairHeldAndArmor(ServerPlayer player) {
+        int ce = GojoJJKMod.getCE(player);
+        if (!player.isCreative() && ce < 50) {
+            player.displayClientMessage(Component.literal("§cCần ít nhất 50 CE để Sửa Đồ & Hồi No!"), true);
+            return;
+        }
+        if (!player.isCreative()) {
+            GojoJJKMod.setCE(player, ce - 50);
+        }
+        repairStack(player.getMainHandItem());
+        for (ItemStack armor : player.getArmorSlots()) {
+            repairStack(armor);
+        }
+        player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(16.0F);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.85F, 1.35F);
+        GojoJJKMod.sendVfx(player.serverLevel(), GojoVfxRenderer.VFX_RING, player.position().add(0, 1.0, 0),
+                Vec3.ZERO, 0.4F, 3.6F, 0xFFD84D, 0xFFFFFF, 14);
+        player.displayClientMessage(Component.literal("§a✦ Đã sửa 50% độ bền trang bị & hồi đầy thanh đói (-50 CE)!"), true);
+    }
+
+    private static void repairStack(ItemStack stack) {
+        if (!stack.isEmpty() && stack.isDamageableItem() && stack.getDamageValue() > 0) {
+            stack.setDamageValue(Math.max(0, stack.getDamageValue() - Math.max(1, stack.getMaxDamage() / 2)));
+        }
+    }
+
+    public static void spawnSupplyDrop(ServerPlayer player, boolean forced) {
+        ServerLevel level = player.serverLevel();
+        Vec3 look = player.getLookAngle().normalize();
+        double dist = forced ? 8.0 : 24.0;
+        int sx = (int) Math.floor(player.getX() + look.x * dist);
+        int sz = (int) Math.floor(player.getZ() + look.z * dist);
+        int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
+        if (sy < level.getMinBuildHeight() + 5) return;
+
+        BlockPos pos = new BlockPos(sx, sy, sz);
+        level.setBlock(pos.below(), Blocks.GLOWSTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        level.setBlock(pos, Blocks.CHEST.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof ChestBlockEntity chest) {
+            chest.setItem(0, new ItemStack(GojoJJKMod.REG_CURSED_SHARD.get(), 5 + RNG.nextInt(6)));
+            chest.setItem(1, new ItemStack(Items.DIAMOND, 2 + RNG.nextInt(3)));
+            chest.setItem(2, new ItemStack(Items.GOLDEN_APPLE, 2));
+            if (RNG.nextFloat() < 0.50F) {
+                chest.setItem(3, new ItemStack(GojoJJKMod.REG_SUKUNA_FINGER.get(), 1));
+            }
+            if (RNG.nextFloat() < 0.25F) {
+                Item[] weapons = {
+                        GojoJJKMod.REG_PLAYFUL_CLOUD.get(),
+                        GojoJJKMod.REG_SPLIT_SOUL_KATANA.get(),
+                        GojoJJKMod.REG_DRAGON_BONE.get(),
+                        GojoJJKMod.REG_KAMUTOKE.get()
+                };
+                chest.setItem(4, new ItemStack(weapons[RNG.nextInt(weapons.length)], 1));
+            }
+        }
+        GojoJJKMod.sendVfx(level, GojoVfxRenderer.VFX_PILLAR, new Vec3(sx + 0.5, sy, sz + 0.5),
+                Vec3.ZERO, 1.2F, 2.2F, 0xFFD84D, 0xFFFFFF, 160);
+        level.playSound(null, sx, sy, sz, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1F, 1.4F);
+        player.sendSystemMessage(Component.literal(String.format(
+                "§6§l✦ [Hòm Tiếp Tế] §eVừa rơi xuống tại §f(%d, %d, %d)§e! (Cột sáng vàng)", sx, sy, sz)));
+    }
+}

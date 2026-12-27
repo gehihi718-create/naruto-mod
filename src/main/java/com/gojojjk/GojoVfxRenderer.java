@@ -87,7 +87,8 @@ public class GojoVfxRenderer {
         }
 
         int flags = GojoJJKMod.ClientHudState.flags;
-        boolean hasPlayerAura = (flags & (GojoJJKMod.FLAG_INFINITY | GojoJJKMod.FLAG_HONORED_ONE
+        boolean hasPlayerAura = (flags & GojoJJKMod.FLAG_HUD_HIDDEN) == 0
+                || (flags & (GojoJJKMod.FLAG_INFINITY | GojoJJKMod.FLAG_HONORED_ONE
                 | GojoJJKMod.FLAG_WHEEL_EQUIPPED | GojoJJKMod.FLAG_SIMPLE_DOMAIN
                 | GojoJJKMod.FLAG_FALLING_BLOSSOM)) != 0;
 
@@ -151,6 +152,19 @@ public class GojoVfxRenderer {
     }
 
     private static void renderPlayerAuras(BufferBuilder buf, Matrix4f mat, Vec3 p, int flags, float time) {
+        // Subtle always-on Sorcerer Cursed Energy Aura (zero packets, tiny GPU cost)
+        if ((flags & GojoJJKMod.FLAG_HUD_HIDDEN) == 0) {
+            int auraCol = (flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0 ? 0xFF203A : 0x22D8FF;
+            drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.08F, (float) p.z, 0.72F, 0.84F, 20, auraCol, 0.28F);
+            for (int i = 0; i < 2; i++) {
+                float a = time * 0.11F + i * (float) Math.PI;
+                drawSphereShell(buf, mat,
+                        (float) (p.x + Math.cos(a) * 0.88),
+                        (float) (p.y + 0.9 + Math.sin(time * 0.14F + i * 2.0F) * 0.25),
+                        (float) (p.z + Math.sin(a) * 0.88),
+                        0.08F, 6, 4, auraCol, 0.65F);
+            }
+        }
         if ((flags & GojoJJKMod.FLAG_INFINITY) != 0) {
             float cy = (float) p.y + 1.0F;
             if ((flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0) {
