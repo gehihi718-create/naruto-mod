@@ -18,9 +18,10 @@ jobs:
           curl -fL -A "Mozilla/5.0" -o mdk.zip "https://${HOST}/${REPO}/${VER}/forge-${VER}-mdk.zip"
           unzip -q mdk.zip -d mdk_temp
           rm -rf mdk_temp/src/main/java/*
-          cp -r src/main/java/* mdk_temp/src/main/java/
-          sed -i 's/modId="examplemod"/modId="narutomod"/g' mdk_temp/src/main/resources/META-INF/mods.toml
-          sed -i 's/displayName="Example Mod"/displayName="Naruto Shinobi Mod"/g' mdk_temp/src/main/resources/META-INF/mods.toml
+          mkdir -p mdk_temp/src/main/java/com/narutomod
+          find . -name "*.java" -not -path "./mdk_temp/*" -exec cp {} mdk_temp/src/main/java/com/narutomod/ \;
+          sed -i 's/mod_id=examplemod/mod_id=narutomod/g' mdk_temp/gradle.properties
+          sed -i 's/mod_name=Example Mod/mod_name=Naruto Shinobi Mod/g' mdk_temp/gradle.properties
       - name: Build Jar
         working-directory: mdk_temp
         run: chmod +x gradlew && ./gradlew build
