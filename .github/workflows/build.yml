@@ -44,7 +44,7 @@ jobs:
           sed -i 's/^mod_id=.*/mod_id=gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_group_id=.*/mod_group_id=com.gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_name=.*/mod_name=JJK Satoru Gojo Mod/' mdk_temp/gradle.properties
-          sed -i 's/^mod_version=.*/mod_version=5.0.0/' mdk_temp/gradle.properties
+          sed -i 's/^mod_version=.*/mod_version=6.0.0/' mdk_temp/gradle.properties
 
       - name: Build Jar
         working-directory: mdk_temp

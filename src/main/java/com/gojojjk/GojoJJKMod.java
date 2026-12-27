@@ -36,7 +36,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
@@ -106,6 +109,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.network.NetworkEvent;
@@ -140,10 +144,10 @@ import java.util.function.Supplier;
 public class GojoJJKMod {
 
     public static final String MODID = "gojojjk";
-    private static final String PROTOCOL_VERSION = "50";
+    private static final String PROTOCOL_VERSION = "60";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "hud_sync_v50"),
+            new ResourceLocation(MODID, "hud_sync_v60"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -171,6 +175,9 @@ public class GojoJJKMod {
     private static final String QUEST_COMBO_HONORED = "quest_combo_honored";
     private static final String QUEST_SHINJUKU = "quest_shinjuku";
     private static final String QUEST_HEIAN_KING = "quest_heian_king";
+    private static final String NBT_STORY_CHAPTER = "story_chapter";
+    private static final String NBT_STORY_CLEARED = "story_cleared_max";
+    private static final String NBT_ENDLESS_BEST = "stat_endless_best";
 
     // Định danh kỹ năng & trang bị Satoru Gojo v5.0
     private static final String SKILL_LIMITLESS = "limitless_catalyst";
@@ -204,23 +211,23 @@ public class GojoJJKMod {
     private static final String DMG_TYPE_MELEE = "melee";
     private static final String DMG_TYPE_PURPLE = "purple";
 
-    // Cờ bitmask đồng bộ trạng thái HUD
-    private static final int FLAG_INFINITY = 1;
-    private static final int FLAG_SIX_EYES = 1 << 1;
-    private static final int FLAG_ZONE = 1 << 2;
-    private static final int FLAG_SIMPLE_DOMAIN = 1 << 3;
-    private static final int FLAG_DOMAIN = 1 << 4;
-    private static final int FLAG_HOLDING_SKILL = 1 << 5;
-    private static final int FLAG_HUD_HIDDEN = 1 << 6;
-    private static final int FLAG_FALLING_BLOSSOM = 1 << 7;
-    private static final int FLAG_BINDING_VOW = 1 << 8;
-    private static final int FLAG_UNSEALED_EYES = 1 << 9;
-    private static final int FLAG_DOMAIN_CLASH = 1 << 10;
-    private static final int FLAG_WHEEL_EQUIPPED = 1 << 11;
-    private static final int FLAG_CT_BURNOUT = 1 << 12;
-    private static final int FLAG_HONORED_ONE = 1 << 13;
-    private static final int FLAG_NO_FLASH = 1 << 14;
-    private static final int FLAG_TELEKINESIS = 1 << 15;
+    // Cờ bitmask đồng bộ trạng thái HUD (package-private để GojoVfxRenderer đọc trực tiếp)
+    static final int FLAG_INFINITY = 1;
+    static final int FLAG_SIX_EYES = 1 << 1;
+    static final int FLAG_ZONE = 1 << 2;
+    static final int FLAG_SIMPLE_DOMAIN = 1 << 3;
+    static final int FLAG_DOMAIN = 1 << 4;
+    static final int FLAG_HOLDING_SKILL = 1 << 5;
+    static final int FLAG_HUD_HIDDEN = 1 << 6;
+    static final int FLAG_FALLING_BLOSSOM = 1 << 7;
+    static final int FLAG_BINDING_VOW = 1 << 8;
+    static final int FLAG_UNSEALED_EYES = 1 << 9;
+    static final int FLAG_DOMAIN_CLASH = 1 << 10;
+    static final int FLAG_WHEEL_EQUIPPED = 1 << 11;
+    static final int FLAG_CT_BURNOUT = 1 << 12;
+    static final int FLAG_HONORED_ONE = 1 << 13;
+    static final int FLAG_NO_FLASH = 1 << 14;
+    static final int FLAG_TELEKINESIS = 1 << 15;
 
     // Mã Cutscene Anime Letterbox (Client 2D - 0% lag)
     private static final int CUTSCENE_NONE = 0;
@@ -322,9 +329,9 @@ public class GojoJJKMod {
 
     public static final RegistryObject<Item> REG_LIMITLESS_CATALYST = ITEMS.register("limitless_catalyst",
             () -> new GojoSkillItem(SKILL_LIMITLESS, true,
-                    "§dHợp Nhất 3 Thuật Thức: §9Thương §f• §cHách §f• §5Hư Thức: Tử",
-                    "§7Bấm phím §e[G] §7để xoay chế độ mượt mà trên 1 ô Hotbar!",
-                    "§7Chuột phải: Thi triển chiêu đang chọn | §eShift+Chuột phải§7: Bản Cực Đại!"));
+                    "§dHợp Nhất 5 Thuật Thức: §9Thương §f• §cLiên Hoàn §f• §4Hách §f• §5Tử §f• §bLãnh Địa",
+                    "§7Bấm phím §e[G] §7để xoay 5 chiêu ngay trên 1 ô Hotbar duy nhất!",
+                    "§7Gõ §e/gojo menu §7để mở bảng Cốt Truyện, Tháp Vô Tận & Boss!"));
 
     public static final RegistryObject<Item> REG_INFINITY = ITEMS.register("infinity_orb",
             () -> new GojoSkillItem(SKILL_INFINITY, true,
@@ -483,6 +490,7 @@ public class GojoJJKMod {
     private static final Map<UUID, Map<String, Integer>> SKILL_COOLDOWN_TOTALS = new ConcurrentHashMap<>();
     private static final Map<UUID, TelekinesisTask> ACTIVE_TELEKINESIS = new ConcurrentHashMap<>();
     private static final List<HitstopTask> ACTIVE_HITSTOPS = new CopyOnWriteArrayList<>();
+    private static final List<PendingTelegraph> ACTIVE_TELEGRAPHS = new CopyOnWriteArrayList<>();
     private static final Map<UUID, TargetScanCache> CACHED_TARGET_SCAN = new ConcurrentHashMap<>();
 
     // Hệ thống Style Combo Rank (D -> C -> B -> A -> S -> SS -> HONORED ONE) & Bánh Xe Thích Nghi người chơi
@@ -520,6 +528,8 @@ public class GojoJJKMod {
                 GojoHudSyncPacket::encode, GojoHudSyncPacket::decode, GojoHudSyncPacket::handle);
         NETWORK.registerMessage(1, GojoKeyActionPacket.class,
                 GojoKeyActionPacket::encode, GojoKeyActionPacket::decode, GojoKeyActionPacket::handle);
+        NETWORK.registerMessage(2, GojoVfxPacket.class,
+                GojoVfxPacket::encode, GojoVfxPacket::decode, GojoVfxPacket::handle);
         MinecraftForge.EVENT_BUS.register(this);
     }
 
@@ -647,9 +657,11 @@ public class GojoJJKMod {
     }
 
     private static String getLimitlessModeName(int mode) {
-        return switch (mode % 3) {
-            case 1 -> "§cHách (Red)";
-            case 2 -> "§5Hư Thức: Tử";
+        return switch (Math.floorMod(mode, 5)) {
+            case 1 -> "§eLiên Hoàn Hắc Thiểm";
+            case 2 -> "§cHách (Red)";
+            case 3 -> "§5Hư Thức: Tử";
+            case 4 -> "§bVô Lượng Không Xứ";
             default -> "§9Thương (Blue)";
         };
     }
@@ -876,6 +888,10 @@ public class GojoJJKMod {
         if (getComboScore(player) >= 85) {
             mult *= 1.15F; // Thưởng hạng S+
         }
+        ShibuyaRaid activeRun = ACTIVE_RAIDS.get(player.getUUID());
+        if (activeRun != null && activeRun.boonPower > 0) {
+            mult *= (1.0F + activeRun.boonPower * 0.18F);
+        }
         return mult;
     }
 
@@ -923,6 +939,11 @@ public class GojoJJKMod {
         long now = player.serverLevel().getGameTime();
         if (HONORED_ONE_UNTIL.getOrDefault(player.getUUID(), 0L) > now) {
             cooldownTicks = Math.max(4, cooldownTicks / 2);
+        }
+        ShibuyaRaid activeRun = ACTIVE_RAIDS.get(player.getUUID());
+        if (activeRun != null && activeRun.boonFlow > 0) {
+            float scale = Math.max(0.45F, 1.0F - activeRun.boonFlow * 0.15F);
+            cooldownTicks = Math.max(4, Math.round(cooldownTicks * scale));
         }
         Map<String, Long> map = SKILL_COOLDOWNS.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>());
         long readyAt = map.getOrDefault(skillId, 0L);
@@ -1062,6 +1083,12 @@ public class GojoJJKMod {
         if (tracker.staggeredUntil > now) {
             return;
         }
+        if (attacker != null) {
+            ShibuyaRaid activeRun = ACTIVE_RAIDS.get(attacker.getUUID());
+            if (activeRun != null && activeRun.boonBreaker > 0) {
+                amount *= (1.0F + activeRun.boonBreaker * 0.35F);
+            }
+        }
         tracker.stagger = Math.min(100.0F, tracker.stagger + amount);
         if (tracker.stagger >= 100.0F) {
             tracker.stagger = 0.0F;
@@ -1196,7 +1223,13 @@ public class GojoJJKMod {
             }
 
             String cdLookupId = SKILL_LIMITLESS.equals(heldId)
-                    ? switch (limitlessMode % 3) { case 1 -> SKILL_RED; case 2 -> SKILL_PURPLE; default -> SKILL_BLUE; }
+                    ? switch (Math.floorMod(limitlessMode, 5)) {
+                        case 1 -> SKILL_BARRAGE;
+                        case 2 -> SKILL_RED;
+                        case 3 -> SKILL_PURPLE;
+                        case 4 -> SKILL_DOMAIN;
+                        default -> SKILL_BLUE;
+                    }
                     : heldId;
             float cdRatio = 0.0F;
             float cdSeconds = 0.0F;
@@ -1260,6 +1293,44 @@ public class GojoJJKMod {
     // SỰ KIỆN ĐĂNG NHẬP, HỒI SINH & THỨC TỈNH 7 CẤP (HONORED ONE)
     // ========================================================================
 
+    private static MutableComponent clickableBtn(String label, String command, String hover) {
+        return Component.literal(label).withStyle(style -> style
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(hover))));
+    }
+
+    private static void sendMenu(ServerPlayer player) {
+        CompoundTag data = getSurvivalData(player);
+        int cleared = data.getInt(NBT_STORY_CLEARED);
+        int nextCh = Math.min(7, cleared + 1);
+        int best = data.getInt(NBT_ENDLESS_BEST);
+        player.sendSystemMessage(Component.literal("§b§l══════ ✦ MENU SATORU GOJO v6.0 ✦ ══════"));
+        MutableComponent row1 = Component.literal("  ")
+                .append(clickableBtn("§a§l[▶ Cốt Truyện Ch." + nextCh + "/7]", "/gojo story " + nextCh, "Chơi tiếp Cốt Truyện JJK 7 Chương"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§6§l[🗼 Tháp Vô Tận (Kỷ lục T." + best + ")]", "/gojo endless", "Leo tháp Roguelike vô tận + chọn Buff mỗi 2 tầng"));
+        MutableComponent row2 = Component.literal("  ")
+                .append(clickableBtn("§4§l[☠ Shinjuku 3v1]", "/gojo shinjuku", "Sukuna + Mahoraga + Agito"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§d§l[⚔ Đấu Naoya]", "/gojo duel naoya", "Đấu Boss tốc độ Mach 3"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§c§l[⚔ Choso]", "/gojo duel choso", "Đấu Choso Xuyên Huyết"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§b§l[⚔ Kashimo]", "/gojo duel kashimo", "Đấu Thần Sấm Kashimo"));
+        MutableComponent row3 = Component.literal("  ")
+                .append(clickableBtn("§e[📜 Nhiệm Vụ]", "/gojo quest", "Xem 5 nhiệm vụ đặc biệt"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§b[📊 Thống Kê]", "/gojo stats", "Xem thành tích chiến đấu"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§7[✨ Tắt/Bật Chớp]", "/gojo ui flash " + (FLASH_DISABLED_PLAYERS.contains(player.getUUID()) ? "on" : "off"), "Bật/tắt chớp màn hình"))
+                .append(Component.literal("  "))
+                .append(clickableBtn("§c[⏹ Dừng]", "/gojo stop", "Dừng chế độ đang chạy"));
+        player.sendSystemMessage(row1);
+        player.sendSystemMessage(row2);
+        player.sendSystemMessage(row3);
+        player.sendSystemMessage(Component.literal("§8Gợi ý: Chỉ cần cầm 1 ô §dChú Thuật Vô Hạn§8 • [G] Đổi 5 chiêu • [R] Vô Hạ Hạn • [X] Tốc Biến • [C] Hồi Máu • [V] Niệm Chú"));
+    }
+
     @SubscribeEvent
     public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -1270,14 +1341,12 @@ public class GojoJJKMod {
             if (!data.getBoolean(NBT_STARTER_GIVEN)) {
                 data.putBoolean(NBT_STARTER_GIVEN, true);
                 data.putInt(NBT_GRADE, 1);
+                // Sinh tồn tối giản: chỉ 1 vật phẩm duy nhất trên Hotbar!
                 giveIfMissing(player, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
-                giveIfMissing(player, createGojoItem(SKILL_BARRAGE), SKILL_BARRAGE);
-                giveIfMissing(player, createGojoItem(SKILL_INFINITY), SKILL_INFINITY);
 
-                sendTitle(player, "§b§lSATORU GOJO v5.0.0", "§fShinjuku Showdown • 19 HD Textures & Cutscenes", 10, 58, 15);
-                player.sendSystemMessage(Component.literal("§b§l[JJK Gojo v5.0.0] §fChào mừng đến bản §6SHINJUKU SHOWDOWN§f!"));
-                player.sendSystemMessage(Component.literal("§7▸ Phím tắt: §e[R] §fVô Hạ Hạn | §e[V] §fNiệm Chú | §e[C] §fRCT | §e[G] §fĐổi Chế Độ | §e[X] §fTốc Biến!"));
-                player.sendSystemMessage(Component.literal("§7▸ Lệnh: §e/gojo shinjuku §7(3v1) | §e/gojo quest §7| §e/gojo stats §7| §e/gojo ui flash off"));
+                sendTitle(player, "§b§lSATORU GOJO v6.0", "§f3D Anime VFX • 7 Chương Cốt Truyện • Tháp Vô Tận", 10, 58, 15);
+                player.sendSystemMessage(Component.literal("§b§l[JJK Gojo v6.0] §fChỉ cần 1 ô §dChú Thuật Vô Hạn§f! Bấm §e[G] §fđổi 5 chiêu, §e[R] §fVô Hạ Hạn, §e[X] §fTốc Biến!"));
+                player.sendSystemMessage(Component.literal("  ").append(clickableBtn("§a§l[▶ BẤM VÀO ĐÂY MỞ MENU GOJO]", "/gojo menu", "Mở Cốt Truyện, Tháp Vô Tận, Shinjuku & Boss")));
             }
             setCE(player, getMaxCE(player));
             syncHudToClient(player, FLASH_INFINITY, 14);
@@ -1366,6 +1435,7 @@ public class GojoJJKMod {
         ACTIVE_BARRAGES.clear();
         ACTIVE_TELEKINESIS.clear();
         ACTIVE_HITSTOPS.clear();
+        ACTIVE_TELEGRAPHS.clear();
         WALL_CRUSH_COOLDOWN.clear();
         CACHED_TARGET_SCAN.clear();
     }
@@ -1419,9 +1489,20 @@ public class GojoJJKMod {
                     tracker.bossBar.removeAllPlayers();
                 }
                 if (dead.level() instanceof ServerLevel sl) {
-                    spawnShockwave(sl, dead.position().add(0, 1.0, 0), tracker.type.auraParticle, 0.6, 5.0, 8);
-                    spawnParticleSafe(sl, ParticleTypes.FLASH, dead.getX(), dead.getY() + 1.0, dead.getZ(), 1, 0, 0, 0, 0);
+                    sendVfx(sl, GojoVfxRenderer.VFX_RING, dead.position().add(0, 0.3, 0), Vec3.ZERO,
+                            0.6F, tracker.type.isBoss ? 7.0F : 3.6F, 0xA83BFF, 0xFFFFFF, 16);
                     dropCurseLoot(sl, dead, tracker.type);
+                    // Đặc tính quái mới khi chết
+                    if (tracker.type == CurseType.TRANSFIGURED_HUMAN) {
+                        sendVfx(sl, GojoVfxRenderer.VFX_SPHERE, dead.position().add(0, 1.0, 0), Vec3.ZERO, 0.5F, 3.2F, 0xB830FF, 0xFFFFFF, 12);
+                        AABB burst = dead.getBoundingBox().inflate(3.5);
+                        for (ServerPlayer sp : sl.getEntitiesOfClass(ServerPlayer.class, burst, p -> !p.isCreative() && !p.isSpectator())) {
+                            sp.hurt(sl.damageSources().magic(), 6.0F);
+                        }
+                    } else if (tracker.type == CurseType.CURSED_WOMB && event.getSource().getEntity() instanceof ServerPlayer killerPlayer) {
+                        spawnCurse(sl, killerPlayer, CurseType.FLY_HEAD, false);
+                        spawnCurse(sl, killerPlayer, CurseType.FLY_HEAD, false);
+                    }
                 }
                 if (event.getSource().getEntity() instanceof ServerPlayer killer) {
                     addSurvivalMasteryXp(killer, tracker.type.xpReward);
@@ -1530,7 +1611,7 @@ public class GojoJJKMod {
             int costCount = 0;
 
             if (held.is(Items.DIAMOND) && held.getCount() >= 2) {
-                forged = createGojoItem(SKILL_INFINITY);
+                forged = createGojoItem(SKILL_CURSED_CHEST);
                 costCount = 2;
             } else if (held.is(Items.NETHER_STAR) && held.getCount() >= 1) {
                 forged = createGojoItem(SKILL_LIMITLESS);
@@ -1608,10 +1689,7 @@ public class GojoJJKMod {
             int grade = getSorcererGrade(player);
             switch (action) {
                 case KEY_ACTION_INFINITY -> {
-                    if (survival && !hasSkillInInventory(player, SKILL_INFINITY) && grade < 6) {
-                        denyKeybind(player, "Vô Hạ Hạn (Cần vật phẩm Vô Hạ Hạn hoặc Cấp 6 Đặc Cấp)");
-                        return;
-                    }
+                    // Sinh tồn đơn giản: Vô Hạ Hạn mở khóa ngay từ Cấp 1!
                     toggleInfinity(player);
                 }
                 case KEY_ACTION_CHANT -> {
@@ -1630,7 +1708,8 @@ public class GojoJJKMod {
                 }
                 case KEY_ACTION_CYCLE_LIMITLESS -> {
                     String heldId = getSkillId(player.getMainHandItem());
-                    if (SKILL_DOMAIN.equals(heldId)) {
+                    int cur = Math.floorMod(PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0), 5);
+                    if (SKILL_DOMAIN.equals(heldId) || (SKILL_LIMITLESS.equals(heldId) && cur == 4 && shift)) {
                         int nextMode = (PLAYER_DOMAIN_MODE.getOrDefault(player.getUUID(), 0) + 1) % 3;
                         PLAYER_DOMAIN_MODE.put(player.getUUID(), nextMode);
                         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -1643,14 +1722,15 @@ public class GojoJJKMod {
                         denyKeybind(player, "Đổi chế độ (Cần Chú Thuật Vô Hạn hoặc cầm Ấn Lãnh Địa)");
                         return;
                     }
-                    int cur = PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0);
                     int next = cur;
-                    for (int step = 1; step <= 3; step++) {
-                        int cand = (cur + step) % 3;
+                    for (int step = 1; step <= 5; step++) {
+                        int cand = (cur + step) % 5;
                         boolean unlocked = !survival
                                 || cand == 0
-                                || (cand == 1 && (grade >= 4 || hasSkillInInventory(player, SKILL_RED)))
-                                || (cand == 2 && (grade >= 5 || hasSkillInInventory(player, SKILL_PURPLE)));
+                                || (cand == 1 && (grade >= 2 || hasSkillInInventory(player, SKILL_BARRAGE)))
+                                || (cand == 2 && (grade >= 4 || hasSkillInInventory(player, SKILL_RED)))
+                                || (cand == 3 && (grade >= 5 || hasSkillInInventory(player, SKILL_PURPLE)))
+                                || (cand == 4 && (grade >= 6 || hasSkillInInventory(player, SKILL_DOMAIN)));
                         if (unlocked) {
                             next = cand;
                             break;
@@ -1658,15 +1738,13 @@ public class GojoJJKMod {
                     }
                     PLAYER_LIMITLESS_MODE.put(player.getUUID(), next);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 1.15F + next * 0.25F);
-                    player.displayClientMessage(Component.literal("§b[Chú Thuật Vô Hạn] §fĐã chuyển sang: " + getLimitlessModeName(next)), true);
-                    syncHudToClient(player, next == 0 ? FLASH_BLUE : (next == 1 ? FLASH_RED : FLASH_PURPLE), 6);
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 1.05F + next * 0.16F);
+                    player.displayClientMessage(Component.literal("§b[Chú Thuật Vô Hạn] §fĐã chọn: " + getLimitlessModeName(next)), true);
+                    int fType = switch (next) { case 1 -> FLASH_BLACK_FLASH; case 2 -> FLASH_RED; case 3 -> FLASH_PURPLE; case 4 -> FLASH_DOMAIN; default -> FLASH_BLUE; };
+                    syncHudToClient(player, fType, 6);
                 }
                 case KEY_ACTION_BLINK -> {
-                    if (survival && !hasSkillInInventory(player, SKILL_SIX_EYES) && !isWearingBlindfold(player) && grade < 2) {
-                        denyKeybind(player, "Tốc Biến Lục Nhãn (Cần Lục Nhãn, Bịt Mắt hoặc Cấp 2)");
-                        return;
-                    }
+                    // Tốc Biến Lục Nhãn mở khóa ngay từ Cấp 1 (tầm 20b -> 26b ở Cấp 2 / Bịt Mắt)!
                     useSixEyes(player, shift);
                 }
                 default -> { }
@@ -1700,10 +1778,14 @@ public class GojoJJKMod {
         try {
             switch (skillId) {
                 case SKILL_LIMITLESS -> {
-                    int mode = PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0) % 3;
-                    if (mode == 0) castLapseBlue(player);
-                    else if (mode == 1) castReversalRed(player);
-                    else castHollowPurple(player);
+                    int mode = Math.floorMod(PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0), 5);
+                    switch (mode) {
+                        case 1 -> castBlueBarrage(player);
+                        case 2 -> castReversalRed(player);
+                        case 3 -> castHollowPurple(player);
+                        case 4 -> castUnlimitedVoid(player);
+                        default -> castLapseBlue(player);
+                    }
                 }
                 case SKILL_INFINITY -> toggleInfinity(player);
                 case SKILL_SIX_EYES -> useSixEyes(player, player.isShiftKeyDown());
@@ -1878,10 +1960,13 @@ public class GojoJJKMod {
                     : end;
         }
 
-        drawParticleBeam(level, PARTICLE_INFINITY, player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0), 10);
+        drawParticleBeam(level, PARTICLE_INFINITY, player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0), 6);
+        sendVfx(level, GojoVfxRenderer.VFX_BEAM, player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0),
+                0.28F, 0.28F, 0x22E6FF, 0xFFFFFF, 10);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, dest.add(0, 0.2, 0), Vec3.ZERO,
+                0.4F, 3.2F, 0x22E6FF, 0xFFFFFF, 12);
         player.teleportTo(dest.x, dest.y, dest.z);
         player.fallDistance = 0.0F;
-        spawnShockwave(level, dest.add(0, 0.8, 0), PARTICLE_INFINITY, 0.4, 2.5, 5);
         level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, 1.6F);
         syncHudToClient(player, FLASH_INFINITY, 8);
     }
@@ -1931,8 +2016,10 @@ public class GojoJJKMod {
         Vec3 spawnPos = player.getEyePosition().add(look.scale(2.2));
         EnergyOrb.Type orbType = isMax ? EnergyOrb.Type.MAX_BLUE : EnergyOrb.Type.BLUE;
         if (ACTIVE_ORBS.size() < 5) {
-            ACTIVE_ORBS.add(new EnergyOrb(orbType, level, uuid, spawnPos,
-                    look.scale(isMax ? 0.55 : 0.72), isMax ? 84 : 64, dmgMult, chantMult >= 1.5F));
+            Vec3 vel = look.scale(isMax ? 0.55 : 0.72);
+            ACTIVE_ORBS.add(new EnergyOrb(orbType, level, uuid, spawnPos, vel, isMax ? 84 : 64, dmgMult, chantMult >= 1.5F));
+            sendVfx(level, GojoVfxRenderer.VFX_SPHERE, spawnPos, vel,
+                    isMax ? 1.8F : 1.05F, isMax ? 2.4F : 1.25F, 0x1E80FF, 0xB8F4FF, isMax ? 40 : 30);
         }
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -2009,15 +2096,12 @@ public class GojoJJKMod {
         }
 
         double maxDist = chantMult >= 1.5F ? 20.0 : 16.0;
-        for (double d = 1.6; d <= maxDist; d += 1.8) {
-            Vec3 p = eye.add(look.scale(d));
-            spawnParticleSafe(level, PARTICLE_RED, p.x, p.y, p.z, 4, 0.3, 0.3, 0.3, 0.04);
-            if (((int) d) % 5 == 0) {
-                spawnParticleSafe(level, ParticleTypes.SONIC_BOOM, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-            }
-        }
-        spawnParticleSafe(level, ParticleTypes.FLASH, eye.x + look.x * 2.5, eye.y + look.y * 2.5, eye.z + look.z * 2.5, 1, 0, 0, 0, 0);
-        spawnShockwave(level, eye.add(look.scale(4.5)), PARTICLE_RED, 0.8, chantMult >= 1.5F ? 8.2 : 6.2, 8);
+        sendVfx(level, GojoVfxRenderer.VFX_BEAM, eye.add(look.scale(1.2)), eye.add(look.scale(maxDist)),
+                chantMult >= 1.5F ? 1.25F : 0.85F, 0.85F, 0xFF1F38, 0xFFF0C8, 16);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, eye.add(look.scale(4.5)), Vec3.ZERO,
+                0.8F, chantMult >= 1.5F ? 9.5F : 7.0F, 0xFF2842, 0xFFD49A, 14);
+        sendVfx(level, GojoVfxRenderer.VFX_SPHERE, eye.add(look.scale(2.2)), Vec3.ZERO,
+                0.9F, 2.2F, 0xFF1F38, 0xFFFFFF, 10);
 
         Vec3 center = eye.add(look.scale(8.5));
         AABB box = new AABB(center.x - 8.0, center.y - 4.5, center.z - 8.0,
@@ -2062,14 +2146,23 @@ public class GojoJJKMod {
             if (ACTIVE_ORBS.size() < 5) {
                 ACTIVE_ORBS.add(new EnergyOrb(EnergyOrb.Type.PURPLE_NUKE, player.serverLevel(), player.getUUID(),
                         skyTarget, Vec3.ZERO, 40, dmgMult, chantMult >= 1.5F));
+                sendVfx(player.serverLevel(), GojoVfxRenderer.VFX_SPHERE, skyTarget, Vec3.ZERO,
+                        1.4F, 4.2F, 0x9B28FF, 0xFFFFFF, 34);
+                sendVfx(player.serverLevel(), GojoVfxRenderer.VFX_RING, skyTarget, Vec3.ZERO,
+                        1.0F, 15.0F, 0xA83BFF, 0xFF9EFF, 28);
             }
             sendTitle(player, "§5§l🟣 HƯ THỨC: TỬ KHÔNG GIỚI HẠN 🟣",
                     chantMult >= 1.5F ? "§d200% UNLIMITED HOLLOW PURPLE NUKE" : "§dUnlimited Hollow Purple Nuke", 5, 38, 12);
         } else {
             Vec3 spawnPos = player.getEyePosition().add(look.scale(2.8));
+            Vec3 pVel = look.scale(1.32);
             if (ACTIVE_ORBS.size() < 5) {
                 ACTIVE_ORBS.add(new EnergyOrb(EnergyOrb.Type.PURPLE, player.serverLevel(), player.getUUID(),
-                        spawnPos, look.scale(1.32), 56, dmgMult, chantMult >= 1.5F));
+                        spawnPos, pVel, 56, dmgMult, chantMult >= 1.5F));
+                sendVfx(player.serverLevel(), GojoVfxRenderer.VFX_SPHERE, spawnPos, pVel.scale(0.8),
+                        1.6F, 2.6F, 0xA422FF, 0xFFFFFF, 38);
+                sendVfx(player.serverLevel(), GojoVfxRenderer.VFX_BEAM, spawnPos, spawnPos.add(look.scale(26.0)),
+                        1.15F, 1.15F, 0x8C28FF, 0xFFE6FF, 22);
             }
             sendTitle(player, "§5§l🟣 HƯ THỨC: TỬ " + (chantMult >= 1.5F ? "200% CỰC HẠN 🟣" : "200% 🟣"),
                     "§9Thương §f+ §cHách §f= §5Hủy Diệt Xuyên Thích Nghi", 4, 30, 10);
@@ -2388,11 +2481,14 @@ public class GojoJJKMod {
                 victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 10, false, false));
                 dealJujutsuDamage(level, victim, player, 18.0F * dmgMult, DMG_TYPE_PURPLE, true);
             }
-            spawnShockwave(level, player.position().add(0, 1.2, 0), PARTICLE_VOID_WHITE, 1.0, 14.0, 8);
+            sendVfx(level, GojoVfxRenderer.VFX_DOME, player.position(), Vec3.ZERO,
+                    14.0F, 14.0F, 0x3C22B8, 0xA8EFFF, 32);
+            sendVfx(level, GojoVfxRenderer.VFX_RING, player.position().add(0, 0.2, 0), Vec3.ZERO,
+                    1.0F, 18.0F, 0x70D8FF, 0xFFFFFF, 22);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.1F, 1.25F);
             syncHudToClient(player, FLASH_DOMAIN, 20, CUTSCENE_DOMAIN, 44);
-            sendTitle(player, "§b§l🌌 LÃNH ĐỊA 0.2 GIÂY 🌌", "§fĐóng Băng " + victims.size() + " Mục Tiêu Trong 5 Giây (0% Lag)!", 3, 34, 10);
+            sendTitle(player, "§b§l🌌 LÃNH ĐỊA 0.2 GIÂY 🌌", "§fĐóng Băng " + victims.size() + " Mục Tiêu Trong 5 Giây (0 Block • 0% Lag)!", 3, 34, 10);
             return;
         }
 
@@ -2405,31 +2501,39 @@ public class GojoJJKMod {
         int radius = isBasketball ? 5 : ((LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 9 : 11);
         Queue<BlockPos> buildQueue = new ArrayDeque<>();
 
-        for (int dy = -2; dy <= radius; dy++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    boolean isShell = dist >= radius - 1.15 && dist <= radius + 0.35;
-                    boolean isFloorRim = (dy == -1 && dist <= radius);
-                    if (!isShell && !isFloorRim) {
-                        continue;
+        // Chuẩn v6.0: Vô Lượng Không Xứ chuẩn dựng bằng Vòm 3D OpenGL (0 block -> 0% lag chunk)!
+        // Chỉ chế độ Thu Nhỏ (Basketball r=5) mới dựng vòm vật lý Obsidian nhỏ gọn (~160 block) + vỏ năng lượng 3D.
+        if (isBasketball) {
+            for (int dy = -2; dy <= radius; dy++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        boolean isShell = dist >= radius - 1.15 && dist <= radius + 0.35;
+                        boolean isFloorRim = (dy == -1 && dist <= radius);
+                        if (!isShell && !isFloorRim) continue;
+                        BlockPos pos = center.offset(dx, dy, dz);
+                        if (pos.getY() <= level.getMinBuildHeight() + 2 || pos.getY() >= level.getMaxBuildHeight() - 2) continue;
+                        buildQueue.add(pos.immutable());
                     }
-                    BlockPos pos = center.offset(dx, dy, dz);
-                    if (pos.getY() <= level.getMinBuildHeight() + 2 || pos.getY() >= level.getMaxBuildHeight() - 2) {
-                        continue;
-                    }
-                    buildQueue.add(pos.immutable());
                 }
             }
         }
 
-        long expireTick = level.getGameTime() + (isBasketball ? 280L : 240L);
+        int durationTicks = isBasketball ? 280 : 240;
+        long expireTick = level.getGameTime() + durationTicks;
         DomainInstance instance = new DomainInstance(level, uuid, center, radius, expireTick, buildQueue, isBasketball);
         ACTIVE_DOMAINS.put(uuid, instance);
 
-        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, isBasketball ? 280 : 240, 2));
-        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, isBasketball ? 280 : 240, 2));
-        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, isBasketball ? 300 : 260, 0, false, false));
+        // Vòm 3D vũ trụ siêu đẹp cho cả 2 chế độ!
+        sendVfx(level, GojoVfxRenderer.VFX_DOME, Vec3.atCenterOf(center).add(0, -0.4, 0), Vec3.ZERO,
+                isBasketball ? 5.4F : (float) radius, isBasketball ? 5.4F : (float) radius,
+                isBasketball ? 0x5B28FF : 0x261B88, isBasketball ? 0xFFD84D : 0x7CF4FF, durationTicks);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, Vec3.atCenterOf(center).add(0, 0.2, 0), Vec3.ZERO,
+                1.0F, radius + 1.5F, 0x8C4DFF, 0xFFFFFF, 26);
+
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, durationTicks, 2));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, durationTicks, 2));
+        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, durationTicks + 20, 0, false, false));
 
         boolean clashing = findRivalShrine(instance) != null;
 
@@ -2470,11 +2574,10 @@ public class GojoJJKMod {
     }
 
     private static void triggerResonanceHollowPurple(ServerLevel level, ServerPlayer owner, Vec3 pos, float dmgMult) {
-        spawnParticleSafe(level, ParticleTypes.FLASH, pos.x, pos.y, pos.z, 2, 0.6, 0.6, 0.6, 0);
-        spawnParticleSafe(level, ParticleTypes.SONIC_BOOM, pos.x, pos.y, pos.z, 2, 1.5, 1.5, 1.5, 0);
-        spawnShockwave(level, pos, PARTICLE_PURPLE, 0.8, 12.0, 9);
-        spawnShockwave(level, pos.add(0, 0.8, 0), PARTICLE_BLUE, 0.5, 8.5, 7);
-        spawnShockwave(level, pos.add(0, -0.5, 0), PARTICLE_RED, 0.5, 8.5, 7);
+        sendVfx(level, GojoVfxRenderer.VFX_SPHERE, pos, Vec3.ZERO, 1.5F, 8.8F, 0xA820FF, 0xFFFFFF, 26);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, pos, Vec3.ZERO, 0.8F, 15.0F, 0xA820FF, 0x5CE1FF, 22);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, pos.add(0, 0.8, 0), Vec3.ZERO, 0.6F, 11.5F, 0xFF2842, 0xFFFFFF, 20);
+        sendVfx(level, GojoVfxRenderer.VFX_LIGHTNING, pos, Vec3.ZERO, 8.0F, 6.0F, 0xC85CFF, 0xFFFFFF, 18);
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.0F, 0.65F);
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.0F, 0.6F);
         triggerHitstop(level, pos, owner != null ? owner.getUUID() : new UUID(0, 0), 16.0);
@@ -2543,8 +2646,13 @@ public class GojoJJKMod {
                 dealJujutsuDamage(level, foe, player, 24.0F * DAMAGE_SCALE, DMG_TYPE_MELEE, false);
                 BossTracker bt = ACTIVE_CURSES.get(foe.getUUID());
                 if (bt != null) {
-                    addBossStagger(level, foe, bt, 35.0F, player);
+                    // Phản đòn khi Naoya đang lao Mach 3 -> Phá Giáp 100% tức thì!
+                    float parryStagger = (bt.type == CurseType.NAOYA && bt.charging) ? 100.0F : 35.0F;
+                    bt.charging = false;
+                    addBossStagger(level, foe, bt, parryStagger, player);
                 }
+                sendVfx(level, GojoVfxRenderer.VFX_SLASH, foe.position().add(0, 1.2, 0),
+                        new Vec3(player.getYRot() * Math.PI / 180.0, 0.45, 0), 1.4F, 4.2F, 0xFF1A38, 0xFFFFFF, 14);
                 triggerBlackFlashVisuals(player, foe);
                 triggerHitstop(level, foe.position().add(0, 1.0, 0), uuid, 12.0);
                 syncHudToClient(player, FLASH_BLACK_FLASH, 20, CUTSCENE_PARRY, 32);
@@ -2693,6 +2801,10 @@ public class GojoJJKMod {
             if (BINDING_VOW_UNTIL.getOrDefault(attacker.getUUID(), 0L) > now) {
                 chance = Math.max(chance, 0.50);
             }
+            ShibuyaRaid activeRun = ACTIVE_RAIDS.get(attacker.getUUID());
+            if (activeRun != null && activeRun.boonPower > 0) {
+                chance = Math.min(0.85, chance + activeRun.boonPower * 0.12);
+            }
 
             if (RANDOM.nextDouble() < chance) {
                 int chain = Math.min(4, getBlackFlashChain(attacker) + 1);
@@ -2734,14 +2846,14 @@ public class GojoJJKMod {
             attacker.heal(8.0F);
             triggerHitstop(level, hitCenter, attacker.getUUID(), 14.0);
         }
-        int bolts = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 2 : 4;
-        for (int i = 0; i < bolts; i++) {
-            double ang = (Math.PI * 2.0 / bolts) * i + RANDOM.nextDouble() * 0.8;
-            Vec3 end = hitCenter.add(Math.cos(ang) * 3.4, (RANDOM.nextDouble() - 0.3) * 2.4, Math.sin(ang) * 3.4);
-            drawJaggedLightning(level, PARTICLE_BLACK_FLASH_CORE, PARTICLE_BLACK_FLASH_RED, hitCenter, end, 5);
-        }
-        spawnParticleSafe(level, ParticleTypes.FLASH, hitCenter.x, hitCenter.y, hitCenter.z, 1, 0, 0, 0, 0);
-        spawnShockwave(level, hitCenter, PARTICLE_BLACK_FLASH_CORE, 0.5, 4.2 + chain * 0.4, 7);
+        sendVfx(level, GojoVfxRenderer.VFX_LIGHTNING, hitCenter, Vec3.ZERO,
+                4.2F + chain * 0.5F, (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 3.0F : 6.0F,
+                0xFF1028, 0x0A020C, 16);
+        sendVfx(level, GojoVfxRenderer.VFX_RING, hitCenter, Vec3.ZERO,
+                0.5F, 5.2F + chain * 0.6F, 0xFF1028, 0xFFFFFF, 14);
+        sendVfx(level, GojoVfxRenderer.VFX_SLASH, hitCenter,
+                new Vec3(attacker.getYRot() * Math.PI / 180.0, -0.35 + RANDOM.nextDouble() * 0.7, 0),
+                1.2F, 3.8F, 0xFF142E, 0xFFFFFF, 12);
         level.playSound(null, hitCenter.x, hitCenter.y, hitCenter.z,
                 SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 1.3F, 0.65F + chain * 0.08F);
 
@@ -2846,7 +2958,9 @@ public class GojoJJKMod {
                     drawHorizontalRing(level, PARTICLE_INFINITY, player.position().add(0, 0.15, 0), 1.05, 8);
                 }
             } else if (time % 20 == 0 && getCE(player) < maxCe) {
-                int regen = PASSIVE_CE_REGEN * (wearingBlindfold ? 2 : 1) * (vowActive ? 3 : 1) + (highCombo ? 4 : 0);
+                ShibuyaRaid activeRun = ACTIVE_RAIDS.get(uuid);
+                double flowMult = (activeRun != null && activeRun.boonFlow > 0) ? (1.0 + activeRun.boonFlow * 0.35) : 1.0;
+                int regen = (int) Math.round((PASSIVE_CE_REGEN * (wearingBlindfold ? 2 : 1) * (vowActive ? 3 : 1) + (highCombo ? 4 : 0)) * flowMult);
                 setCE(player, getCE(player) + regen);
             }
 
@@ -3054,6 +3168,7 @@ public class GojoJJKMod {
             LAG_FIX.onTick(server);
             tickTelekinesis(server);
             tickHitstops();
+            tickTelegraphs(server);
             tickEnergyOrbs(server);
             tickShockwaves();
             tickBarrages(server);
@@ -3064,6 +3179,53 @@ public class GojoJJKMod {
             tickShibuyaRaids(server);
         } catch (Exception e) {
             System.err.println("[GojoJJKMod] Lỗi onServerTick: " + e.getMessage());
+        }
+    }
+
+    private static void tickTelegraphs(MinecraftServer server) {
+        if (ACTIVE_TELEGRAPHS.isEmpty()) {
+            return;
+        }
+        for (PendingTelegraph tg : ACTIVE_TELEGRAPHS) {
+            tg.ticksLeft--;
+            if (tg.ticksLeft > 0) {
+                continue;
+            }
+            ACTIVE_TELEGRAPHS.remove(tg);
+            Entity rawBoss = tg.level.getEntity(tg.bossId);
+            if (!(rawBoss instanceof Mob boss) || !boss.isAlive()) {
+                continue;
+            }
+            if (tg.kind == PendingTelegraph.Kind.PIERCING_BLOOD) {
+                Vec3 from = boss.getEyePosition();
+                Vec3 to = tg.targetPos;
+                sendVfx(tg.level, GojoVfxRenderer.VFX_BEAM, from, to, 0.65F, 0.65F, 0xCC0A22, 0xFF99AA, 14);
+                tg.level.playSound(null, from.x, from.y, from.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.25F, 1.35F);
+                AABB hitBox = new AABB(from, to).inflate(1.3);
+                for (ServerPlayer sp : tg.level.getEntitiesOfClass(ServerPlayer.class, hitBox, p -> !p.isCreative() && !p.isSpectator())) {
+                    sp.hurt(tg.level.damageSources().magic(), 13.0F);
+                }
+            } else if (tg.kind == PendingTelegraph.Kind.LIGHTNING_STRIKE) {
+                Vec3 top = tg.targetPos.add(0, 14.0, 0);
+                sendVfx(tg.level, GojoVfxRenderer.VFX_LIGHTNING, top, tg.targetPos, 3.0F, 3.0F, 0x2CE8FF, 0xFFFFFF, 16);
+                sendVfx(tg.level, GojoVfxRenderer.VFX_RING, tg.targetPos.add(0, 0.15, 0), Vec3.ZERO, 0.5F, 4.8F, 0x2CE8FF, 0xFFD84D, 14);
+                tg.level.playSound(null, tg.targetPos.x, tg.targetPos.y, tg.targetPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 1.4F, 1.1F);
+                AABB blast = new AABB(tg.targetPos.x - 3.6, tg.targetPos.y - 2.0, tg.targetPos.z - 3.6,
+                        tg.targetPos.x + 3.6, tg.targetPos.y + 4.0, tg.targetPos.z + 3.6);
+                for (ServerPlayer sp : tg.level.getEntitiesOfClass(ServerPlayer.class, blast, p -> !p.isCreative() && !p.isSpectator())) {
+                    sp.hurt(tg.level.damageSources().lightningBolt(), 14.0F);
+                }
+            } else if (tg.kind == PendingTelegraph.Kind.MACH3_DASH) {
+                BossTracker bt = ACTIVE_CURSES.get(boss.getUUID());
+                if (bt != null) bt.charging = true;
+                Vec3 dashDir = tg.targetPos.subtract(boss.position());
+                Vec3 norm = dashDir.lengthSqr() > 0.001 ? dashDir.normalize() : new Vec3(1, 0, 0);
+                sendVfx(tg.level, GojoVfxRenderer.VFX_BEAM, boss.position().add(0, 1.0, 0), tg.targetPos.add(0, 1.0, 0),
+                        0.45F, 0.45F, 0xDDE8FF, 0xFFFFFF, 12);
+                boss.setDeltaMovement(norm.x * 2.8, 0.32, norm.z * 2.8);
+                boss.hurtMarked = true;
+                tg.level.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.1F, 1.75F);
+            }
         }
     }
 
@@ -3534,12 +3696,12 @@ public class GojoJJKMod {
                 continue;
             }
             if (now % 6 == 0) {
-                drawHorizontalRing(shrine.level, PARTICLE_SUKUNA, Vec3.atCenterOf(shrine.center).add(0, 0.4, 0), shrine.radius, 18);
-                spawnParticleSafe(shrine.level, ParticleTypes.SWEEP_ATTACK,
-                        shrine.center.getX() + (RANDOM.nextDouble() - 0.5) * 14.0,
-                        shrine.center.getY() + 1.0 + RANDOM.nextDouble() * 3.0,
-                        shrine.center.getZ() + (RANDOM.nextDouble() - 0.5) * 14.0,
-                        2, 0.5, 0.5, 0.5, 0);
+                sendVfx(shrine.level, GojoVfxRenderer.VFX_RING, Vec3.atCenterOf(shrine.center).add(0, 0.25, 0),
+                        Vec3.ZERO, (float) shrine.radius - 0.8F, (float) shrine.radius + 0.4F, 0xE6152A, 0xFF8899, 10);
+                sendVfx(shrine.level, GojoVfxRenderer.VFX_SLASH,
+                        Vec3.atCenterOf(shrine.center).add((RANDOM.nextDouble() - 0.5) * 10.0, 1.0 + RANDOM.nextDouble() * 2.5, (RANDOM.nextDouble() - 0.5) * 10.0),
+                        new Vec3(RANDOM.nextDouble() * Math.PI * 2.0, (RANDOM.nextDouble() - 0.5) * 1.1, 0),
+                        1.5F, 4.2F, 0xFF142E, 0xFFFFFF, 9);
             }
             if (now % 16 == 0) {
                 AABB area = new AABB(shrine.center).inflate(shrine.radius);
@@ -3569,17 +3731,23 @@ public class GojoJJKMod {
     }
 
     // ========================================================================
-    // 10 BOSS ĐẶC CẤP, ĐẠI CHIẾN SHINJUKU 3v1 & ĐẤU TRƯỜNG 1v1 (/gojo duel)
+    // 17 CHÚ LINH & BOSS ĐẶC CẤP, 7 CHƯƠNG CỐT TRUYỆN & THÁP VÔ TẬN (/gojo menu)
     // ========================================================================
 
     private enum CurseType {
         FLY_HEAD("fly_head", "§5Oán Linh Cấp 3 (Cursed Fly)", false, 30.0, 5.0, 24, BossEvent.BossBarColor.PURPLE, PARTICLE_PURPLE),
+        TRANSFIGURED_HUMAN("transfigured_human", "§dBiến Dị Nhân (Transfigured)", false, 45.0, 7.0, 32, BossEvent.BossBarColor.PINK, PARTICLE_PURPLE),
+        BLOOD_CURSE("blood_curse", "§4Huyết Oán Linh (Blood Curse)", false, 85.0, 8.5, 48, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
         FINGER_BEARER("finger_bearer", "§c§lChú Linh Ngón Tay (Cấp 1)", false, 90.0, 8.0, 50, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
+        CURSED_WOMB("cursed_womb", "§5§lThai Nguyền (Cursed Womb)", false, 110.0, 9.0, 65, BossEvent.BossBarColor.PURPLE, PARTICLE_GRAVITY),
         JOGO("jogo", "§6§l🔥 BOSS ĐẶC CẤP: JOGO (Hỏa Diệm)", true, 280.0, 10.0, 140, BossEvent.BossBarColor.YELLOW, PARTICLE_RED),
         HANAMI("hanami", "§2§l🌿 BOSS ĐẶC CẤP: HANAMI (Rừng Rậm)", true, 320.0, 11.0, 145, BossEvent.BossBarColor.GREEN, PARTICLE_RCT),
         MAHITO("mahito", "§5§l👁 BOSS ĐẶC CẤP: MAHITO (Vô Vi)", true, 300.0, 11.0, 155, BossEvent.BossBarColor.PURPLE, PARTICLE_PURPLE),
         TOJI("toji", "§8§l🗡 BOSS ĐẶC CẤP: TOJI FUSHIGURO", true, 360.0, 13.0, 190, BossEvent.BossBarColor.WHITE, PARTICLE_INFINITY),
         URAUME("uraume", "§b§l❄ BOSS ĐẶC CẤP: URAUME (Băng Ngưng)", true, 340.0, 12.0, 200, BossEvent.BossBarColor.BLUE, PARTICLE_FROST),
+        CHOSO("choso", "§4§l🩸 BOSS ĐẶC CẤP: CHOSO (Xuyên Huyết)", true, 360.0, 12.0, 210, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
+        NAOYA("naoya", "§f§l💨 BOSS ĐẶC CẤP: NAOYA (Mach 3)", true, 380.0, 13.0, 230, BossEvent.BossBarColor.WHITE, PARTICLE_INFINITY),
+        KASHIMO("kashimo", "§b§l⚡ BOSS ĐẶC CẤP: KASHIMO (Lôi Thần)", true, 400.0, 14.0, 250, BossEvent.BossBarColor.BLUE, PARTICLE_INFINITY),
         KENJAKU("kenjaku", "§5§l🧠 BOSS ĐẶC CẤP: KENJAKU (Trọng Lực)", true, 420.0, 13.0, 260, BossEvent.BossBarColor.PURPLE, PARTICLE_GRAVITY),
         AGITO("agito", "§a§l⚡ HỢP THÚ NGẠC THỔ: AGITO", true, 360.0, 12.0, 240, BossEvent.BossBarColor.GREEN, PARTICLE_AGITO_HEAL),
         MAHORAGA("mahoraga", "§6§l⚙ SIÊU BOSS: MAHORAGA (Thích Nghi)", true, 480.0, 14.0, 300, BossEvent.BossBarColor.YELLOW, PARTICLE_MAHORAGA_GOLD),
@@ -3834,9 +4002,60 @@ public class GojoJJKMod {
                 }
                 level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.HOSTILE, 1.1F, 1.4F);
             }
+            case TRANSFIGURED_HUMAN -> {
+                Vec3 rush = target.position().subtract(mob.position());
+                Vec3 d = rush.lengthSqr() > 0.001 ? rush.normalize() : new Vec3(1, 0, 0);
+                mob.setDeltaMovement(d.x * 1.45, 0.35, d.z * 1.45);
+                mob.hurtMarked = true;
+                sendVfx(level, GojoVfxRenderer.VFX_RING, mob.position().add(0, 0.5, 0), Vec3.ZERO, 0.3F, 2.2F, 0xC44DFF, 0xFFFFFF, 8);
+            }
+            case CURSED_WOMB -> {
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, from, target.getEyePosition(), 0.25F, 0.25F, 0x9922FF, 0xFFFFFF, 10);
+                target.hurt(level.damageSources().magic(), 7.5F);
+            }
+            case BLOOD_CURSE -> {
+                mob.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 40, 0, false, false));
+                Vec3 blink = target.position().subtract(target.getLookAngle().normalize().scale(2.5));
+                mob.teleportTo(blink.x, target.getY(), blink.z);
+                sendVfx(level, GojoVfxRenderer.VFX_SLASH, target.position().add(0, 1.0, 0),
+                        new Vec3(RANDOM.nextDouble() * Math.PI * 2.0, 0.2, 0), 1.0F, 3.0F, 0xDD1028, 0xFFFFFF, 10);
+                target.hurt(level.damageSources().mobAttack(mob), 8.0F);
+            }
+            case CHOSO -> {
+                // Xuyên Huyết: hiện tia đỏ cảnh báo 3D 1s trước khi bắn!
+                Vec3 aimEnd = from.add(dir.scale(22.0));
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, from, aimEnd, 0.14F, 0.14F, 0xFF2848, 0xFFE6EE, 20);
+                ACTIVE_TELEGRAPHS.add(new PendingTelegraph(level, mob.getUUID(), PendingTelegraph.Kind.PIERCING_BLOOD, aimEnd, 20));
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 0.9F, 1.55F);
+                if (target instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.literal("§c⚠ CHOSO đang tích §4XUYÊN HUYẾT§c — Tốc biến [X] né!"), true);
+                }
+            }
+            case KASHIMO -> {
+                // Lôi Thần: vòng sấm xanh vàng dưới chân 1s trước khi giáng sét!
+                Vec3 strikePos = target.position();
+                sendVfx(level, GojoVfxRenderer.VFX_RING, strikePos.add(0, 0.1, 0), Vec3.ZERO, 0.5F, 3.8F, 0x2CE8FF, 0xFFD84D, 20);
+                ACTIVE_TELEGRAPHS.add(new PendingTelegraph(level, mob.getUUID(), PendingTelegraph.Kind.LIGHTNING_STRIKE, strikePos, 20));
+                level.playSound(null, strikePos.x, strikePos.y, strikePos.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 1.1F, 1.8F);
+                if (target instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.literal("§b⚠ KASHIMO khóa sét — Rời khỏi vòng tròn ngay!"), true);
+                }
+            }
+            case NAOYA -> {
+                // Mach 3: tia laser trắng 0.9s trước khi lao! Parry lúc lao -> Phá Giáp 100%!
+                Vec3 chargeTarget = target.position();
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, mob.position().add(0, 1.0, 0), chargeTarget.add(0, 1.0, 0),
+                        0.12F, 0.12F, 0xFFFFFF, 0x70D8FF, 18);
+                ACTIVE_TELEGRAPHS.add(new PendingTelegraph(level, mob.getUUID(), PendingTelegraph.Kind.MACH3_DASH, chargeTarget, 18));
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 0.85F, 2.0F);
+                if (target instanceof ServerPlayer sp) {
+                    sp.displayClientMessage(Component.literal("§f⚠ NAOYA nạp §bMACH 3§f — Chém đúng lúc để §ePARRY PHÁ GIÁP 100%!"), true);
+                }
+            }
             case SUKUNA -> {
-                drawParticleBeam(level, PARTICLE_SUKUNA, from, target.getEyePosition(), 8);
-                spawnParticleSafe(level, ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 2, 0.5, 0.5, 0.5, 0);
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, from, target.getEyePosition(), 0.35F, 0.35F, 0xE6152A, 0xFFFFFF, 10);
+                sendVfx(level, GojoVfxRenderer.VFX_SLASH, target.position().add(0, 1.1, 0),
+                        new Vec3(RANDOM.nextDouble() * Math.PI * 2.0, 0.3, 0), 1.4F, 4.0F, 0xFF142E, 0xFFFFFF, 11);
                 if (tracker.phase2) {
                     boolean blocked = target instanceof ServerPlayer sp
                             && SIMPLE_DOMAIN_UNTIL.getOrDefault(sp.getUUID(), 0L) > level.getGameTime();
@@ -3846,7 +4065,7 @@ public class GojoJJKMod {
                             pushDomainClash(sp, -15, "Trúng Trảm Kích Thế Giới!");
                         }
                     }
-                    spawnShockwave(level, target.position().add(0, 1.0, 0), PARTICLE_BLACK_FLASH_CORE, 0.6, 5.0, 6);
+                    sendVfx(level, GojoVfxRenderer.VFX_RING, target.position().add(0, 0.6, 0), Vec3.ZERO, 0.6F, 5.2F, 0xFF1028, 0x0A020C, 12);
                 } else {
                     target.hurt(level.damageSources().mobAttack(mob), 11.0F);
                 }
@@ -3886,7 +4105,7 @@ public class GojoJJKMod {
     private static void startShibuyaRaid(ServerPlayer player) {
         UUID uuid = player.getUUID();
         if (ACTIVE_RAIDS.containsKey(uuid)) {
-            player.sendSystemMessage(Component.literal("§e[Raid] Bạn đang trong một trận Đột Kích rồi!"));
+            player.sendSystemMessage(Component.literal("§e[Raid] Bạn đang trong một chế độ! Gõ §f/gojo stop §eđể dừng."));
             return;
         }
         ServerBossEvent bar = new ServerBossEvent(
@@ -3894,7 +4113,7 @@ public class GojoJJKMod {
                 BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_6
         );
         bar.addPlayer(player);
-        ShibuyaRaid raid = new ShibuyaRaid(player.serverLevel(), uuid, bar, false);
+        ShibuyaRaid raid = new ShibuyaRaid(player.serverLevel(), uuid, bar, ShibuyaRaid.Kind.SHIBUYA);
         ACTIVE_RAIDS.put(uuid, raid);
         spawnShibuyaWave(player, raid, 1);
     }
@@ -3902,7 +4121,7 @@ public class GojoJJKMod {
     private static void startShinjukuRaid(ServerPlayer player) {
         UUID uuid = player.getUUID();
         if (ACTIVE_RAIDS.containsKey(uuid)) {
-            player.sendSystemMessage(Component.literal("§e[Shinjuku] Bạn đang trong một trận Đột Kích rồi!"));
+            player.sendSystemMessage(Component.literal("§e[Shinjuku] Bạn đang trong một chế độ! Gõ §f/gojo stop §eđể dừng."));
             return;
         }
         ServerBossEvent bar = new ServerBossEvent(
@@ -3910,7 +4129,7 @@ public class GojoJJKMod {
                 BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10
         );
         bar.addPlayer(player);
-        ShibuyaRaid raid = new ShibuyaRaid(player.serverLevel(), uuid, bar, true);
+        ShibuyaRaid raid = new ShibuyaRaid(player.serverLevel(), uuid, bar, ShibuyaRaid.Kind.SHINJUKU);
         raid.waveEntities.clear();
         ServerLevel level = player.serverLevel();
         for (CurseType t : new CurseType[]{CurseType.SUKUNA, CurseType.MAHORAGA, CurseType.AGITO}) {
@@ -3922,6 +4141,179 @@ public class GojoJJKMod {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2F, 0.9F);
         syncHudToClient(player, FLASH_CLASH, 28, CUTSCENE_SHINJUKU, 66);
         sendTitle(player, "§4§l☠ ĐẠI CHIẾN SHINJUKU 3v1 ☠", "§eHạ §aAgito §etrước để ngắt hồi máu cho Sukuna & Mahoraga!", 6, 58, 15);
+    }
+
+    private static String getStoryChapterTitle(int ch) {
+        return switch (ch) {
+            case 1 -> "Học Viện Chú Thuật";
+            case 2 -> "Quá Khứ Ẩn Giấu";
+            case 3 -> "Phục Kích Rừng Đêm";
+            case 4 -> "Biến Cố Shibuya";
+            case 5 -> "Tử Diệt Hồi Du";
+            case 6 -> "Quyết Chiến Shinjuku 3v1";
+            default -> "Vua Lời Nguyền Tối Thượng";
+        };
+    }
+
+    private static void startStoryChapter(ServerPlayer player, int chapter) {
+        int ch = Math.max(1, Math.min(7, chapter));
+        UUID uuid = player.getUUID();
+        if (ACTIVE_RAIDS.containsKey(uuid)) {
+            stopActiveChallenge(player, false);
+        }
+        ServerBossEvent bar = new ServerBossEvent(
+                Component.literal("§b§l📖 CHƯƠNG " + ch + "/7: " + getStoryChapterTitle(ch)),
+                BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.NOTCHED_10
+        );
+        bar.addPlayer(player);
+        ShibuyaRaid run = new ShibuyaRaid(player.serverLevel(), uuid, bar, ShibuyaRaid.Kind.STORY);
+        run.chapter = ch;
+        run.totalWaves = (ch == 4) ? 2 : 1;
+        getSurvivalData(player).putInt(NBT_STORY_CHAPTER, ch);
+        ACTIVE_RAIDS.put(uuid, run);
+        spawnStoryWave(player, run, 1);
+    }
+
+    private static void spawnStoryWave(ServerPlayer player, ShibuyaRaid run, int wave) {
+        run.wave = wave;
+        run.waveEntities.clear();
+        CurseType[] lineup = switch (run.chapter) {
+            case 1 -> new CurseType[]{CurseType.FLY_HEAD, CurseType.FLY_HEAD, CurseType.CURSED_WOMB, CurseType.FINGER_BEARER};
+            case 2 -> new CurseType[]{CurseType.TOJI, CurseType.TRANSFIGURED_HUMAN, CurseType.TRANSFIGURED_HUMAN};
+            case 3 -> new CurseType[]{CurseType.JOGO, CurseType.HANAMI};
+            case 4 -> wave == 1
+                    ? new CurseType[]{CurseType.CHOSO, CurseType.MAHITO}
+                    : new CurseType[]{CurseType.KENJAKU, CurseType.BLOOD_CURSE, CurseType.BLOOD_CURSE};
+            case 5 -> new CurseType[]{CurseType.KASHIMO, CurseType.URAUME, CurseType.NAOYA};
+            case 6 -> new CurseType[]{CurseType.SUKUNA, CurseType.MAHORAGA, CurseType.AGITO};
+            default -> new CurseType[]{CurseType.SUKUNA_HEIAN, CurseType.URAUME};
+        };
+        for (CurseType t : lineup) {
+            UUID sid = spawnCurse(player.serverLevel(), player, t, false);
+            if (sid != null) run.waveEntities.add(sid);
+        }
+        run.bar.setName(Component.literal("§b§l📖 CHƯƠNG " + run.chapter + "/7: " + getStoryChapterTitle(run.chapter)
+                + (run.totalWaves > 1 ? " (" + wave + "/" + run.totalWaves + ")" : "")));
+        run.bar.setProgress(1.0F);
+        if (run.chapter == 6) {
+            syncHudToClient(player, FLASH_CLASH, 24, CUTSCENE_SHINJUKU, 60);
+        } else if (run.chapter == 7) {
+            syncHudToClient(player, FLASH_VOW, 24, CUTSCENE_HEIAN, 60);
+        }
+        sendTitle(player, "§b§lCHƯƠNG " + run.chapter + ": " + getStoryChapterTitle(run.chapter),
+                "§7Đánh bại toàn bộ Chú Linh để mở chương kế tiếp!", 5, 48, 12);
+    }
+
+    private static void startEndlessTower(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        if (ACTIVE_RAIDS.containsKey(uuid)) {
+            stopActiveChallenge(player, false);
+        }
+        ServerBossEvent bar = new ServerBossEvent(
+                Component.literal("§6§l🗼 THÁP VÔ TẬN — TẦNG 1 🗼"),
+                BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10
+        );
+        bar.addPlayer(player);
+        ShibuyaRaid run = new ShibuyaRaid(player.serverLevel(), uuid, bar, ShibuyaRaid.Kind.ENDLESS);
+        run.floor = 1;
+        ACTIVE_RAIDS.put(uuid, run);
+        spawnEndlessFloor(player, run);
+    }
+
+    private static void spawnEndlessFloor(ServerPlayer player, ShibuyaRaid run) {
+        run.waitingForBoon = false;
+        run.waveEntities.clear();
+        ServerLevel level = player.serverLevel();
+        int f = run.floor;
+        List<CurseType> lineup = new ArrayList<>();
+        if (f % 5 == 0) {
+            CurseType[] majors = {CurseType.SUKUNA, CurseType.MAHORAGA, CurseType.KENJAKU, CurseType.KASHIMO, CurseType.SUKUNA_HEIAN};
+            lineup.add(majors[(f / 5 - 1) % majors.length]);
+            lineup.add(CurseType.AGITO);
+        } else if (f % 2 == 0) {
+            CurseType[] bosses = {CurseType.JOGO, CurseType.HANAMI, CurseType.MAHITO, CurseType.TOJI, CurseType.URAUME, CurseType.CHOSO, CurseType.NAOYA, CurseType.KASHIMO};
+            lineup.add(bosses[(f + RANDOM.nextInt(3)) % bosses.length]);
+            lineup.add(CurseType.BLOOD_CURSE);
+        } else {
+            CurseType[] mobs = {CurseType.FLY_HEAD, CurseType.TRANSFIGURED_HUMAN, CurseType.BLOOD_CURSE, CurseType.CURSED_WOMB, CurseType.FINGER_BEARER};
+            int count = Math.min(4, 2 + f / 3);
+            for (int i = 0; i < count; i++) {
+                lineup.add(mobs[RANDOM.nextInt(mobs.length)]);
+            }
+        }
+        double hpScale = 1.0 + (f - 1) * 0.12;
+        for (CurseType t : lineup) {
+            UUID sid = spawnCurse(level, player, t, false);
+            if (sid != null) {
+                run.waveEntities.add(sid);
+                Entity ent = level.getEntity(sid);
+                if (ent instanceof Mob m) {
+                    AttributeInstance hpAttr = m.getAttribute(Attributes.MAX_HEALTH);
+                    if (hpAttr != null) {
+                        double newHp = Math.round(t.maxHp * hpScale);
+                        hpAttr.setBaseValue(newHp);
+                        m.setHealth((float) newHp);
+                    }
+                }
+            }
+        }
+        CompoundTag data = getSurvivalData(player);
+        if (f > data.getInt(NBT_ENDLESS_BEST)) {
+            data.putInt(NBT_ENDLESS_BEST, f);
+        }
+        run.bar.setName(Component.literal("§6§l🗼 THÁP VÔ TẬN — TẦNG " + f + " §7(HP x" + String.format("%.1f", hpScale) + ")"));
+        run.bar.setProgress(1.0F);
+        sendTitle(player, "§6§l🗼 TẦNG " + f + " 🗼",
+                String.format("§eBuff: §c+%d Lực §7• §b+%d Dòng §7• §6+%d Phá Giáp", run.boonPower, run.boonFlow, run.boonBreaker),
+                4, 38, 10);
+    }
+
+    private static void offerEndlessBoons(ServerPlayer player, ShibuyaRaid run) {
+        run.waitingForBoon = true;
+        run.bar.setName(Component.literal("§e§l✦ CHỌN BUFF ROGUELIKE TRƯỚC TẦNG " + (run.floor + 1) + " ✦"));
+        run.bar.setProgress(1.0F);
+        player.sendSystemMessage(Component.literal("§6§l════ ✦ CHỌN 1 BUFF TẦNG " + run.floor + " ✦ ════"));
+        player.sendSystemMessage(Component.literal("  ").append(clickableBtn("§c§l[1: ⚡ Hắc Thiểm Cuồng Bạo]", "/gojo boon 1", "+12% Hắc Thiểm & +18% Sát thương chiêu")));
+        player.sendSystemMessage(Component.literal("  ").append(clickableBtn("§b§l[2: 🌊 Dòng Chảy Vô Hạn]", "/gojo boon 2", "+35% Hồi CE & -15% Hồi chiêu")));
+        player.sendSystemMessage(Component.literal("  ").append(clickableBtn("§6§l[3: 💥 Phá Giáp Cực Hạn]", "/gojo boon 3", "+35% Stagger Boss & Hồi đầy máu")));
+    }
+
+    private static void chooseEndlessBoon(ServerPlayer player, int idx) {
+        ShibuyaRaid run = ACTIVE_RAIDS.get(player.getUUID());
+        if (run == null || run.kind != ShibuyaRaid.Kind.ENDLESS || !run.waitingForBoon) {
+            player.sendSystemMessage(Component.literal("§eHiện không có lượt chọn Buff Tháp Vô Tận nào!"));
+            return;
+        }
+        switch (idx) {
+            case 1 -> {
+                run.boonPower++;
+                player.sendSystemMessage(Component.literal("§c§l[Buff] Đã chọn Hắc Thiểm Cuồng Bạo (Tầng x" + run.boonPower + ")!"));
+            }
+            case 2 -> {
+                run.boonFlow++;
+                setCE(player, getMaxCE(player));
+                player.sendSystemMessage(Component.literal("§b§l[Buff] Đã chọn Dòng Chảy Vô Hạn (Tầng x" + run.boonFlow + ")!"));
+            }
+            default -> {
+                run.boonBreaker++;
+                player.setHealth(player.getMaxHealth());
+                player.sendSystemMessage(Component.literal("§6§l[Buff] Đã chọn Phá Giáp Cực Hạn (Tầng x" + run.boonBreaker + " & Full HP)!"));
+            }
+        }
+        run.floor++;
+        spawnEndlessFloor(player, run);
+    }
+
+    private static void stopActiveChallenge(ServerPlayer player, boolean notify) {
+        ShibuyaRaid run = ACTIVE_RAIDS.remove(player.getUUID());
+        if (run != null) {
+            run.bar.removeAllPlayers();
+            if (notify) {
+                player.sendSystemMessage(Component.literal("§e[Gojo] Đã dừng chế độ thử thách hiện tại."));
+            }
+        } else if (notify) {
+            player.sendSystemMessage(Component.literal("§7Không có chế độ nào đang chạy."));
+        }
     }
 
     private static void spawnShibuyaWave(ServerPlayer player, ShibuyaRaid raid, int wave) {
@@ -3954,7 +4346,7 @@ public class GojoJJKMod {
         }
         for (UUID ownerId : new ArrayList<>(ACTIVE_RAIDS.keySet())) {
             ShibuyaRaid raid = ACTIVE_RAIDS.get(ownerId);
-            if (raid == null) continue;
+            if (raid == null || raid.waitingForBoon) continue;
             ServerPlayer player = server.getPlayerList().getPlayer(ownerId);
             if (player == null || !player.isAlive()) {
                 raid.bar.removeAllPlayers();
@@ -3970,31 +4362,78 @@ public class GojoJJKMod {
             }
             raid.bar.setProgress(Math.max(0.0F, alive / (float) Math.max(1, raid.waveEntities.size())));
             if (alive == 0) {
-                if (raid.isShinjuku) {
-                    raid.bar.removeAllPlayers();
-                    ACTIVE_RAIDS.remove(ownerId);
-                    addSurvivalMasteryXp(player, 500);
-                    ItemStack chests = new ItemStack(REG_CURSED_CHEST.get(), 2);
-                    ItemStack fingers = new ItemStack(REG_SUKUNA_FINGER.get(), 3);
-                    if (!player.getInventory().add(chests)) player.drop(chests, false);
-                    if (!player.getInventory().add(fingers)) player.drop(fingers, false);
-                    completeQuest(player, QUEST_SHINJUKU, "Hoàn thành Đại chiến Shinjuku 3v1", 300, 1, 1);
-                    sendTitle(player, "§6§l✦ TOÀN THẮNG SHINJUKU! ✦", "§e+500 XP • 2 Rương Đặc Cấp & 3 Ngón Tay Sukuna!", 6, 60, 15);
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.3F, 1.0F);
-                } else if (raid.wave < 3) {
-                    spawnShibuyaWave(player, raid, raid.wave + 1);
-                } else {
-                    raid.bar.removeAllPlayers();
-                    ACTIVE_RAIDS.remove(ownerId);
-                    addSurvivalMasteryXp(player, 300);
-                    player.getInventory().add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
-                    player.getInventory().add(new ItemStack(REG_SUKUNA_FINGER.get(), 2));
-                    ItemStack chest = new ItemStack(REG_CURSED_CHEST.get(), 1);
-                    if (!player.getInventory().add(chest)) player.drop(chest, false);
-                    sendTitle(player, "§6§l✦ CHIẾN THẮNG SHIBUYA! ✦", "§e+300 XP • 1 Rương Đặc Cấp, 2 Ngón Tay & Táo Vàng!", 6, 55, 15);
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
+                switch (raid.kind) {
+                    case SHINJUKU -> {
+                        raid.bar.removeAllPlayers();
+                        ACTIVE_RAIDS.remove(ownerId);
+                        addSurvivalMasteryXp(player, 500);
+                        ItemStack chests = new ItemStack(REG_CURSED_CHEST.get(), 2);
+                        ItemStack fingers = new ItemStack(REG_SUKUNA_FINGER.get(), 3);
+                        if (!player.getInventory().add(chests)) player.drop(chests, false);
+                        if (!player.getInventory().add(fingers)) player.drop(fingers, false);
+                        completeQuest(player, QUEST_SHINJUKU, "Hoàn thành Đại chiến Shinjuku 3v1", 300, 1, 1);
+                        sendTitle(player, "§6§l✦ TOÀN THẮNG SHINJUKU! ✦", "§e+500 XP • 2 Rương Đặc Cấp & 3 Ngón Tay Sukuna!", 6, 60, 15);
+                        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.3F, 1.0F);
+                    }
+                    case STORY -> {
+                        if (raid.wave < raid.totalWaves) {
+                            spawnStoryWave(player, raid, raid.wave + 1);
+                        } else {
+                            raid.bar.removeAllPlayers();
+                            ACTIVE_RAIDS.remove(ownerId);
+                            CompoundTag data = getSurvivalData(player);
+                            if (raid.chapter > data.getInt(NBT_STORY_CLEARED)) {
+                                data.putInt(NBT_STORY_CLEARED, raid.chapter);
+                            }
+                            int xpGain = 120 + raid.chapter * 60;
+                            addSurvivalMasteryXp(player, xpGain);
+                            ItemStack chest = new ItemStack(REG_CURSED_CHEST.get(), 1);
+                            ItemStack finger = new ItemStack(REG_SUKUNA_FINGER.get(), 1);
+                            if (!player.getInventory().add(chest)) player.drop(chest, false);
+                            if (!player.getInventory().add(finger)) player.drop(finger, false);
+                            if (raid.chapter == 6) {
+                                completeQuest(player, QUEST_SHINJUKU, "Hoàn thành Đại chiến Shinjuku 3v1", 300, 1, 1);
+                            }
+                            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                    SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.25F, 1.05F);
+                            sendTitle(player, "§6§l✦ HOÀN THÀNH CHƯƠNG " + raid.chapter + "/7! ✦",
+                                    "§e+" + xpGain + " XP • 1 Rương Đặc Cấp & 1 Ngón Tay!", 6, 56, 14);
+                            if (raid.chapter < 7) {
+                                int next = raid.chapter + 1;
+                                player.sendSystemMessage(Component.literal("  ").append(clickableBtn(
+                                        "§a§l[▶ TIẾP TỤC CHƯƠNG " + next + ": " + getStoryChapterTitle(next) + "]",
+                                        "/gojo story " + next, "Chơi tiếp Chương " + next)));
+                            } else {
+                                player.sendSystemMessage(Component.literal("§b§l✦ BẠN ĐÃ PHÁ ĐẢO TOÀN BỘ 7 CHƯƠNG CỐT TRUYỆN JJK! §eThử sức với /gojo endless!"));
+                            }
+                        }
+                    }
+                    case ENDLESS -> {
+                        addSurvivalMasteryXp(player, 40 + raid.floor * 15);
+                        if (raid.floor % 2 == 0) {
+                            offerEndlessBoons(player, raid);
+                        } else {
+                            raid.floor++;
+                            spawnEndlessFloor(player, raid);
+                        }
+                    }
+                    default -> {
+                        if (raid.wave < 3) {
+                            spawnShibuyaWave(player, raid, raid.wave + 1);
+                        } else {
+                            raid.bar.removeAllPlayers();
+                            ACTIVE_RAIDS.remove(ownerId);
+                            addSurvivalMasteryXp(player, 300);
+                            player.getInventory().add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                            player.getInventory().add(new ItemStack(REG_SUKUNA_FINGER.get(), 2));
+                            ItemStack chest = new ItemStack(REG_CURSED_CHEST.get(), 1);
+                            if (!player.getInventory().add(chest)) player.drop(chest, false);
+                            sendTitle(player, "§6§l✦ CHIẾN THẮNG SHIBUYA! ✦", "§e+300 XP • 1 Rương Đặc Cấp, 2 Ngón Tay & Táo Vàng!", 6, 55, 15);
+                            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                    SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
+                        }
+                    }
                 }
             }
         }
@@ -4017,13 +4456,14 @@ public class GojoJJKMod {
         double y = exactInFront ? nearPlayer.getY() : Math.max(nearPlayer.getY() - 6.0, groundY + 0.2);
 
         Mob mob = switch (type) {
-            case FLY_HEAD -> EntityType.STRAY.create(level);
+            case FLY_HEAD, URAUME -> EntityType.STRAY.create(level);
+            case TRANSFIGURED_HUMAN, TOJI, NAOYA -> EntityType.ZOMBIE.create(level);
+            case BLOOD_CURSE, CHOSO -> EntityType.SKELETON.create(level);
+            case CURSED_WOMB -> EntityType.WITHER_SKELETON.create(level);
             case FINGER_BEARER, SUKUNA, SUKUNA_HEIAN, MAHORAGA -> EntityType.WITHER_SKELETON.create(level);
             case JOGO -> EntityType.BLAZE.create(level);
             case HANAMI -> EntityType.VINDICATOR.create(level);
-            case MAHITO, KENJAKU -> EntityType.EVOKER.create(level);
-            case TOJI -> EntityType.ZOMBIE.create(level);
-            case URAUME -> EntityType.STRAY.create(level);
+            case MAHITO, KENJAKU, KASHIMO -> EntityType.EVOKER.create(level);
             case AGITO -> EntityType.IRON_GOLEM.create(level);
         };
         if (mob == null) return null;
@@ -4110,6 +4550,36 @@ public class GojoJJKMod {
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
                 mob.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 24000, 0, false, false));
             }
+            case CHOSO -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x1A1014));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x4E1232));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.REDSTONE));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+            }
+            case KASHIMO -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x70EFFF));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF0F4F8));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
+            }
+            case NAOYA -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xE8D8A8));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF5F2EB));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 3, false, false));
+            }
+            case TRANSFIGURED_HUMAN -> {
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x5A2E78));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
+            }
+            case BLOOD_CURSE -> {
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x6E0B1A));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
+            }
+            case CURSED_WOMB -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x2F0D4A));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x4A186E));
+            }
             default -> { }
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -4169,6 +4639,10 @@ public class GojoJJKMod {
             dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
             dead.spawnAtLocation(new ItemStack(Items.GOLDEN_APPLE, 3));
             dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 4));
+        } else if (type == CurseType.CHOSO || type == CurseType.KASHIMO || type == CurseType.NAOYA) {
+            dead.spawnAtLocation(new ItemStack(REG_CURSED_CHEST.get(), 1));
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 4));
         } else if (type.isBoss) {
             dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
             dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 3));
@@ -4203,12 +4677,28 @@ public class GojoJJKMod {
     // HÀM VẼ ĐỒ HỌA 3D TỐI ƯU
     // ========================================================================
 
+    private static void sendVfx(ServerLevel level, int kind, Vec3 p1, Vec3 p2,
+                                float r1, float r2, int colorRgb, int coreRgb, int durationTicks) {
+        GojoVfxPacket pkt = new GojoVfxPacket(kind, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z,
+                r1, r2, colorRgb, coreRgb, durationTicks);
+        NETWORK.send(PacketDistributor.NEAR.with(
+                () -> new PacketDistributor.TargetPoint(p1.x, p1.y, p1.z, 64.0, level.dimension())), pkt);
+    }
+
     private static void spawnShockwave(ServerLevel level, Vec3 center, ParticleOptions particle,
                                        double startRadius, double endRadius, int duration) {
-        int cap = (LAG_FIX.mode == LagFixEngine.Mode.POTATO || LAG_FIX.mode == LagFixEngine.Mode.ULTRA) ? 3 : 5;
-        if (ACTIVE_SHOCKWAVES.size() < cap) {
-            ACTIVE_SHOCKWAVES.add(new ShockwaveRing(level, center, particle, startRadius, endRadius, duration));
-        }
+        int color = 0x2CE8FF;
+        if (particle == PARTICLE_RED || particle == PARTICLE_SUKUNA) color = 0xFF2842;
+        else if (particle == PARTICLE_PURPLE) color = 0xA828FF;
+        else if (particle == PARTICLE_BLUE) color = 0x1E80FF;
+        else if (particle == PARTICLE_MAHORAGA_GOLD) color = 0xFFD84D;
+        else if (particle == PARTICLE_RCT || particle == PARTICLE_AGITO_HEAL) color = 0x5EFFCE;
+        else if (particle == PARTICLE_BLOSSOM) color = 0xFF8AD4;
+        else if (particle == PARTICLE_VOW || particle == PARTICLE_BLACK_FLASH_CORE) color = 0xFF1434;
+        else if (particle == PARTICLE_GRAVITY) color = 0x7028D8;
+        else if (particle == PARTICLE_FROST) color = 0x9BEFFF;
+        sendVfx(level, GojoVfxRenderer.VFX_RING, center, Vec3.ZERO,
+                (float) startRadius, (float) endRadius, color, 0xFFFFFF, Math.max(8, duration * 2));
     }
 
     private static void drawHorizontalRing(ServerLevel level, ParticleOptions particle, Vec3 center, double radius, int points) {
@@ -4293,7 +4783,7 @@ public class GojoJJKMod {
                                     giveIfMissing(p, createGojoItem(SKILL_DOMAIN), SKILL_DOMAIN);
                                     setCE(p, getMaxCE(p));
                                     syncHudToClient(p, FLASH_INFINITY, 15);
-                                    p.sendSystemMessage(Component.literal("§b§l[Gojo v5.0.0] §aĐã nhận bộ chiến đấu gọn 8 ô! §7(Phím tắt: [R] Vô Hạ Hạn, [V] Niệm Chú, [C] RCT, [G] Đổi Chế Độ, [X] Tốc Biến | §e/gojo kit full §7đủ 19 món)"));
+                                    p.sendSystemMessage(Component.literal("§b§l[Gojo v6.0.0] §aĐã nhận bộ chiến đấu gọn 8 ô! §7(Phím tắt: [R] Vô Hạ Hạn, [V] Niệm Chú, [C] RCT, [G] Đổi 5 Chiêu, [X] Tốc Biến | §e/gojo menu §7mở bảng)"));
                                     return 1;
                                 })
                                 .then(Commands.literal("full").executes(ctx -> {
@@ -4319,7 +4809,7 @@ public class GojoJJKMod {
                                     p.getInventory().add(new ItemStack(REG_CURSED_CHEST.get(), 1));
                                     setCE(p, getMaxCE(p));
                                     syncHudToClient(p, FLASH_INFINITY, 15);
-                                    p.sendSystemMessage(Component.literal("§b§l[Gojo v5.0.0] §aĐã nhận đủ 19 vật phẩm HD & đầy " + getMaxCE(p) + " Chú Lực!"));
+                                    p.sendSystemMessage(Component.literal("§b§l[Gojo v6.0.0] §aĐã nhận đủ 19 vật phẩm HD & đầy " + getMaxCE(p) + " Chú Lực!"));
                                     return 1;
                                 })))
                         .then(Commands.literal("duel")
@@ -4328,7 +4818,7 @@ public class GojoJJKMod {
                                     String name = StringArgumentType.getString(ctx, "boss").toLowerCase();
                                     CurseType type = parseCurseType(name);
                                     if (type == null) {
-                                        ctx.getSource().sendFailure(Component.literal("§cChọn đối thủ: sukuna, heian, mahoraga, agito, uraume, kenjaku, toji, jogo, hanami, mahito"));
+                                        ctx.getSource().sendFailure(Component.literal("§cChọn đối thủ: sukuna, heian, mahoraga, agito, choso, kashimo, naoya, uraume, kenjaku, toji, jogo, hanami, mahito"));
                                         return 0;
                                     }
                                     p.setHealth(p.getMaxHealth());
@@ -4350,6 +4840,48 @@ public class GojoJJKMod {
                         }))
                         .then(Commands.literal("raid").executes(ctx -> {
                             startShibuyaRaid(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("menu").executes(ctx -> {
+                            sendMenu(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("story")
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    int nextCh = Math.min(7, getSurvivalData(p).getInt(NBT_STORY_CLEARED) + 1);
+                                    startStoryChapter(p, nextCh);
+                                    return 1;
+                                })
+                                .then(Commands.argument("chapter", StringArgumentType.word()).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    int ch;
+                                    try {
+                                        ch = Integer.parseInt(StringArgumentType.getString(ctx, "chapter"));
+                                    } catch (NumberFormatException ex) {
+                                        ch = 1;
+                                    }
+                                    startStoryChapter(p, ch);
+                                    return 1;
+                                })))
+                        .then(Commands.literal("endless").executes(ctx -> {
+                            startEndlessTower(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("boon")
+                                .then(Commands.argument("choice", StringArgumentType.word()).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    int c;
+                                    try {
+                                        c = Integer.parseInt(StringArgumentType.getString(ctx, "choice"));
+                                    } catch (NumberFormatException ex) {
+                                        c = 1;
+                                    }
+                                    chooseEndlessBoon(p, c);
+                                    return 1;
+                                })))
+                        .then(Commands.literal("stop").executes(ctx -> {
+                            stopActiveChallenge(ctx.getSource().getPlayerOrException(), true);
                             return 1;
                         }))
                         .then(Commands.literal("shinjuku").executes(ctx -> {
@@ -4377,6 +4909,7 @@ public class GojoJJKMod {
                             p.sendSystemMessage(Component.literal("§7• Thắng Domain Clash: §d" + data.getInt(NBT_STAT_CLASH_WINS)));
                             p.sendSystemMessage(Component.literal("§7• Điểm Combo cao nhất: §6" + data.getInt(NBT_STAT_MAX_COMBO) + " §7(" + getComboRankLabel(data.getInt(NBT_STAT_MAX_COMBO)) + "§7)"));
                             p.sendSystemMessage(Component.literal("§7• Ngón Tay Sukuna đã nuốt: §4" + getFingersEaten(p) + "/20 §7(Max CE: §b" + getMaxCE(p) + "§7)"));
+                            p.sendSystemMessage(Component.literal("§7• Cốt Truyện: §a" + data.getInt(NBT_STORY_CLEARED) + "/7 Chương §7| Kỷ lục Tháp Vô Tận: §6Tầng " + data.getInt(NBT_ENDLESS_BEST)));
                             return 1;
                         }))
                         .then(Commands.literal("ui")
@@ -4424,7 +4957,7 @@ public class GojoJJKMod {
                         .then(Commands.literal("status").executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
                             CompoundTag data = getSurvivalData(p);
-                            p.sendSystemMessage(Component.literal("§b§l=== HỒ SƠ SATORU GOJO v5.0.0 ==="));
+                            p.sendSystemMessage(Component.literal("§b§l=== HỒ SƠ SATORU GOJO v6.0.0 ==="));
                             p.sendSystemMessage(Component.literal("§7• Cấp bậc: " + getColoredGradeTitle(Math.max(1, data.getInt(NBT_GRADE))) + " §7(XP: §e" + data.getInt(NBT_XP) + "§7)"));
                             p.sendSystemMessage(Component.literal("§7• Chú Lực: §b" + getCE(p) + "/" + getMaxCE(p) + " §7| Ngón Tay: §4" + getFingersEaten(p) + "/20 §7| Phá địa hình: " + (HOLLOW_PURPLE_GRIEF ? "§cBẬT" : "§aTẮT")));
                             p.sendSystemMessage(Component.literal(String.format("§7• Hiệu năng: §a%.1f TPS §7(%.1f ms) | Fix Lag v4: §e%s §7| Boss: §c%d",
@@ -4505,11 +5038,17 @@ public class GojoJJKMod {
             case "mahoraga" -> CurseType.MAHORAGA;
             case "agito" -> CurseType.AGITO;
             case "uraume" -> CurseType.URAUME;
+            case "choso" -> CurseType.CHOSO;
+            case "naoya" -> CurseType.NAOYA;
+            case "kashimo" -> CurseType.KASHIMO;
             case "kenjaku" -> CurseType.KENJAKU;
             case "toji" -> CurseType.TOJI;
             case "jogo" -> CurseType.JOGO;
             case "hanami" -> CurseType.HANAMI;
             case "mahito" -> CurseType.MAHITO;
+            case "womb", "thai" -> CurseType.CURSED_WOMB;
+            case "blood", "huyet" -> CurseType.BLOOD_CURSE;
+            case "human", "bindi" -> CurseType.TRANSFIGURED_HUMAN;
             case "finger", "ngontay" -> CurseType.FINGER_BEARER;
             case "fly", "oanlinh" -> CurseType.FLY_HEAD;
             default -> null;
@@ -4774,7 +5313,62 @@ public class GojoJJKMod {
         }
     }
 
-    private static class ClientHudState {
+    public static class GojoVfxPacket {
+        final int kind;
+        final double x, y, z, x2, y2, z2;
+        final float radius, endRadius;
+        final int colorRgb, coreRgb, duration;
+
+        public GojoVfxPacket(int kind, double x, double y, double z, double x2, double y2, double z2,
+                             float radius, float endRadius, int colorRgb, int coreRgb, int duration) {
+            this.kind = kind;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.x2 = x2;
+            this.y2 = y2;
+            this.z2 = z2;
+            this.radius = radius;
+            this.endRadius = endRadius;
+            this.colorRgb = colorRgb;
+            this.coreRgb = coreRgb;
+            this.duration = duration;
+        }
+
+        public static void encode(GojoVfxPacket msg, FriendlyByteBuf buf) {
+            buf.writeVarInt(msg.kind);
+            buf.writeDouble(msg.x);
+            buf.writeDouble(msg.y);
+            buf.writeDouble(msg.z);
+            buf.writeDouble(msg.x2);
+            buf.writeDouble(msg.y2);
+            buf.writeDouble(msg.z2);
+            buf.writeFloat(msg.radius);
+            buf.writeFloat(msg.endRadius);
+            buf.writeInt(msg.colorRgb);
+            buf.writeInt(msg.coreRgb);
+            buf.writeVarInt(msg.duration);
+        }
+
+        public static GojoVfxPacket decode(FriendlyByteBuf buf) {
+            return new GojoVfxPacket(
+                    buf.readVarInt(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                    buf.readFloat(), buf.readFloat(),
+                    buf.readInt(), buf.readInt(), buf.readVarInt()
+            );
+        }
+
+        public static void handle(GojoVfxPacket msg, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+                    GojoVfxRenderer.addEffect(msg.kind, msg.x, msg.y, msg.z, msg.x2, msg.y2, msg.z2,
+                            msg.radius, msg.endRadius, msg.colorRgb, msg.coreRgb, msg.duration)));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    static class ClientHudState {
         static volatile boolean synced = false;
         static volatile int ce = MAX_CE, maxCe = MAX_CE;
         static volatile float smoothCe = MAX_CE;
@@ -4865,7 +5459,7 @@ public class GojoJJKMod {
 
         @SubscribeEvent
         public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerAboveAll("gojo_anime_hud_v50", (gui, g, partialTick, width, height) -> {
+            event.registerAboveAll("gojo_anime_hud_v60", (gui, g, partialTick, width, height) -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui || !ClientHudState.synced) {
                     return;
@@ -5163,19 +5757,17 @@ public class GojoJJKMod {
                         barX + barW / 2, nextY + 2, 0xFFFFB0A0);
             }
 
-            // Huy hiệu trạng thái TỰ ĐỘNG XUỐNG DÒNG trong khung panelW
+            // Tối đa 4 huy hiệu gọn gàng (không rối màn hình!)
             int[] cursor = {x, y + panelH + 4};
             int maxRight = x + panelW;
             if (burnout) drawWrappedPill(g, font, cursor, x, maxRight, "⚠ BURNOUT", 0xFF4F0E06, 0xFFFF5A3C);
-            if (honored) drawWrappedPill(g, font, cursor, x, maxRight, "✦ HONORED ONE", 0xFF4F3804, 0xFFFFD84D);
-            if (tk) drawWrappedPill(g, font, cursor, x, maxRight, "⚡ TELEKINESIS", 0xFF0A2A55, 0xFF56B8FF);
-            if (inf) drawWrappedPill(g, font, cursor, x, maxRight, "✦ VÔ HẠ HẠN", 0xFF0A3A4D, 0xFF2BF2FF);
-            if (eyes) drawWrappedPill(g, font, cursor, x, maxRight, "👁 LỤC NHÃN", 0xFF0E2A4A, 0xFF66C7FF);
-            if (vow) drawWrappedPill(g, font, cursor, x, maxRight, "🩸 THỆ ƯỚC", 0xFF470812, 0xFFFF334B);
-            if (fb) drawWrappedPill(g, font, cursor, x, maxRight, "🌸 LẠC HOA", 0xFF3F1234, 0xFFFF88D1);
-            if (sd) drawWrappedPill(g, font, cursor, x, maxRight, "🛡 GIẢN DỊ LĐ", 0xFF0E3845, 0xFF63FFE9);
-            if (dom) drawWrappedPill(g, font, cursor, x, maxRight, "🌌 LÃNH ĐỊA", 0xFF2D0B4A, 0xFFD070FF);
-            if (wheel) drawWrappedPill(g, font, cursor, x, maxRight, "⚙ BÁNH XE", 0xFF453208, 0xFFFFD84D);
+            else if (honored) drawWrappedPill(g, font, cursor, x, maxRight, "✦ HONORED", 0xFF4F3804, 0xFFFFD84D);
+            if (inf) drawWrappedPill(g, font, cursor, x, maxRight, "INF", 0xFF0A3A4D, 0xFF2BF2FF);
+            if (vow) drawWrappedPill(g, font, cursor, x, maxRight, "VOW", 0xFF470812, 0xFFFF334B);
+            if (wheel) drawWrappedPill(g, font, cursor, x, maxRight, "WHEEL", 0xFF453208, 0xFFFFD84D);
+
+            // Thanh 5 Chiêu Thức Trực Quan ở góc dưới-PHẢI (không đè Hotbar vanilla!)
+            renderAbilityBar(g, font, w, h);
 
             // Huy hiệu FPS / TPS / LagFix đối diện bảng HUD chính
             int fps = mc.getFps();
@@ -5193,6 +5785,38 @@ public class GojoJJKMod {
             g.fill(px - 1, py - 1, px + perfW + 1, py + 14, 0x8824B8FF);
             g.fill(px, py, px + perfW, py + 13, 0xBB090E19);
             g.drawString(font, perfText, px + 5, py + 3, 0xFFFFFF, false);
+        }
+
+        private static void renderAbilityBar(GuiGraphics g, Font font, int w, int h) {
+            int slotSize = 22;
+            int gap = 3;
+            int count = 5;
+            int totalW = count * slotSize + (count - 1) * gap;
+            int startX = w - totalW - 10;
+            int startY = h - slotSize - 10;
+            int activeMode = Math.floorMod(ClientHudState.limitlessMode, 5);
+            int[] iconU = {64, 160, 96, 128, 192}; // blue, black_flash, red, purple, unlimited_void
+            int[] minGrades = {1, 2, 4, 5, 6};
+            int[] accents = {0xFF2C9EFF, 0xFFFFD84D, 0xFFFF2C44, 0xFFB83BFF, 0xFF56E4FF};
+
+            g.drawString(font, "§7[G] Đổi Chiêu  •  §b/gojo menu", startX, startY - 10, 0xCBD5E1, true);
+            for (int i = 0; i < count; i++) {
+                int sx = startX + i * (slotSize + gap);
+                boolean selected = (i == activeMode);
+                boolean locked = ClientHudState.grade < minGrades[i];
+                int border = selected ? accents[i] : (locked ? 0x66334155 : 0xAA475569);
+                int bg = selected ? 0xDD111D33 : 0xBB070B14;
+                g.fill(sx - 1, startY - 1, sx + slotSize + 1, startY + slotSize + 1, border);
+                g.fill(sx, startY, sx + slotSize, startY + slotSize, bg);
+                g.blit(HUD_ICONS_TEX, sx + 3, startY + 3, 16, 16, iconU[i], 0.0F, 32, 32, 256, 64);
+                if (locked) {
+                    g.fill(sx, startY, sx + slotSize, startY + slotSize, 0xAA04060C);
+                    g.drawCenteredString(font, "§7C" + minGrades[i], sx + slotSize / 2, startY + 7, 0x94A3B8);
+                } else if (selected && ClientHudState.cdRatio > 0.01F) {
+                    int cdH = Math.round(slotSize * ClientHudState.cdRatio);
+                    g.fill(sx, startY + slotSize - cdH, sx + slotSize, startY + slotSize, 0xAA0D2A42);
+                }
+            }
         }
 
         private static void drawWrappedPill(GuiGraphics g, Font font, int[] cursor, int startX, int maxRight,
@@ -5322,6 +5946,7 @@ public class GojoJJKMod {
         final ServerBossEvent bossBar;
         long nextSkillTick;
         boolean phase2 = false;
+        boolean charging = false;
         float stagger = 0.0F;
         long staggeredUntil = 0L;
         String lastDamageType = "";
@@ -5426,19 +6051,46 @@ public class GojoJJKMod {
         }
     }
 
+    private static class PendingTelegraph {
+        enum Kind { PIERCING_BLOOD, LIGHTNING_STRIKE, MACH3_DASH }
+
+        final ServerLevel level;
+        final UUID bossId;
+        final Kind kind;
+        final Vec3 targetPos;
+        int ticksLeft;
+
+        PendingTelegraph(ServerLevel level, UUID bossId, Kind kind, Vec3 targetPos, int ticksLeft) {
+            this.level = level;
+            this.bossId = bossId;
+            this.kind = kind;
+            this.targetPos = targetPos;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
     private static class ShibuyaRaid {
+        enum Kind { SHIBUYA, SHINJUKU, STORY, ENDLESS }
+
         final ServerLevel level;
         final UUID ownerId;
         final ServerBossEvent bar;
-        final boolean isShinjuku;
+        final Kind kind;
         int wave = 1;
+        int totalWaves = 3;
+        int chapter = 1;
+        int floor = 1;
+        boolean waitingForBoon = false;
+        int boonPower = 0;
+        int boonFlow = 0;
+        int boonBreaker = 0;
         final List<UUID> waveEntities = new ArrayList<>();
 
-        ShibuyaRaid(ServerLevel level, UUID ownerId, ServerBossEvent bar, boolean isShinjuku) {
+        ShibuyaRaid(ServerLevel level, UUID ownerId, ServerBossEvent bar, Kind kind) {
             this.level = level;
             this.ownerId = ownerId;
             this.bar = bar;
-            this.isShinjuku = isShinjuku;
+            this.kind = kind;
         }
     }
 
