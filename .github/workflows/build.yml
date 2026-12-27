@@ -11,9 +11,11 @@ jobs:
           distribution: 'temurin'
       - name: Setup Forge MDK 1.20.1
         env:
+          HOST: "maven.minecraftforge.net"
+          REPO: "net/minecraftforge/forge"
           VER: "1.20.1-47.4.32"
         run: |
-          curl -L -o mdk.zip "https://minecraftforge.net{VER}/forge-${VER}-mdk.zip"
+          curl -fL -o mdk.zip "https://${HOST}/${REPO}/${VER}/forge-${VER}-mdk.zip"
           unzip -q mdk.zip -d mdk_temp
           rm -rf mdk_temp/src/main/java/*
           cp -r src/main/java/* mdk_temp/src/main/java/
