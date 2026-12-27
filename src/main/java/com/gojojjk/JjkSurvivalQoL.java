@@ -169,6 +169,9 @@ public class JjkSurvivalQoL {
                     for (ItemStack raw : drops) {
                         ItemStack out = smelt ? autoSmelt(raw) : raw;
                         giveOrDrop(player, out);
+                        if (isOre && GojoJJKMod.getSorcererGrade(player) >= 4 && RNG.nextFloat() < 0.50F) {
+                            giveOrDrop(player, out.copy());
+                        }
                     }
                     if (isOre) {
                         totalXp += Math.max(1, st.getExpDrop(level, level.getRandom(), p, 0, 0));
@@ -340,5 +343,140 @@ public class JjkSurvivalQoL {
         level.playSound(null, sx, sy, sz, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1F, 1.4F);
         player.sendSystemMessage(Component.literal(String.format(
                 "§6§l✦ [Hòm Tiếp Tế] §eVừa rơi xuống tại §f(%d, %d, %d)§e! (Cột sáng vàng)", sx, sy, sz)));
+    }
+
+    public static void scanNearbyOres(ServerPlayer player) {
+        int ce = GojoJJKMod.getCE(player);
+        if (!player.isCreative() && ce < 20) {
+            player.displayClientMessage(Component.literal("§cCần 20 CE để dùng Tầm Quặng Lục Nhãn!"), true);
+            return;
+        }
+        if (!player.isCreative()) GojoJJKMod.setCE(player, ce - 20);
+
+        ServerLevel lvl = player.serverLevel();
+        BlockPos origin = player.blockPosition();
+        int found = 0;
+        int radius = 20;
+        for (int dx = -radius; dx <= radius && found < 12; dx++) {
+            for (int dy = -12; dy <= 12 && found < 12; dy++) {
+                for (int dz = -radius; dz <= radius && found < 12; dz++) {
+                    BlockPos p = origin.offset(dx, dy, dz);
+                    Block b = lvl.getBlockState(p).getBlock();
+                    int col = 0;
+                    if (b == Blocks.DIAMOND_ORE || b == Blocks.DEEPSLATE_DIAMOND_ORE) col = 0x2CE8FF;
+                    else if (b == Blocks.ANCIENT_DEBRIS) col = 0xFF385C;
+                    else if (b == Blocks.EMERALD_ORE || b == Blocks.DEEPSLATE_EMERALD_ORE) col = 0x34D399;
+                    else if (b == Blocks.GOLD_ORE || b == Blocks.DEEPSLATE_GOLD_ORE) col = 0xFFD84D;
+                    if (col != 0) {
+                        GojoJJKMod.sendVfx(lvl, GojoVfxRenderer.VFX_ORE_PING,
+                                Vec3.atCenterOf(p), Vec3.ZERO, 0.5F, 0.5F, col, 0xFFFFFF, 140);
+                        found++;
+                    }
+                }
+            }
+        }
+        lvl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.65F);
+        player.displayClientMessage(Component.literal(found > 0
+                ? "§b👁 Lục Nhãn phát hiện §e" + found + " §bquặng quý xuyên tường (7s)!"
+                : "§7Không thấy quặng quý trong bán kính 20 block."), true);
+    }
+
+    public static void castDayAndClearWeather(ServerPlayer player) {
+        int ce = GojoJJKMod.getCE(player);
+        if (!player.isCreative() && ce < 30) {
+            player.displayClientMessage(Component.literal("§cCần 30 CE để đổi Trời Sáng & Quang Đãng!"), true);
+            return;
+        }
+        if (!player.isCreative()) GojoJJKMod.setCE(player, ce - 30);
+        ServerLevel ow = player.server.overworld();
+        ow.setDayTime(1000L);
+        ow.setWeatherParameters(6000, 0, false, false);
+        ow.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8F, 1.7F);
+        player.displayClientMessage(Component.literal("§e☀ Chú Thuật Thời Tiết: §fĐã chuyển Bình Minh & tạnh mưa!"), true);
+    }
+
+    public static void saveWaypoint(ServerPlayer player, int slot) {
+        String key = (slot == 2) ? "jjk_wp2_" : "jjk_wp1_";
+        var d = GojoJJKMod.getSurvivalData(player);
+        d.putDouble(key + "x", player.getX());
+        d.putDouble(key + "y", player.getY());
+        d.putDouble(key + "z", player.getZ());
+        d.putBoolean(key + "set", true);
+        player.displayClientMessage(Component.literal("§a✦ Đã lưu Điểm Dịch Chuyển #" + (slot == 2 ? 2 : 1) + "!"), true);
+    }
+
+    public static void warpWaypoint(ServerPlayer player, int slot) {
+        String key = (slot == 2) ? "jjk_wp2_" : "jjk_wp1_";
+        var d = GojoJJKMod.getSurvivalData(player);
+        if (!d.getBoolean(key + "set")) {
+            player.displayClientMessage(Component.literal("§eChưa lưu Điểm #" + (slot == 2 ? 2 : 1) + "! Hãy bấm Lưu trước."), true);
+            return;
+        }
+        player.teleportTo(player.server.overworld(),
+                d.getDouble(key + "x"), d.getDouble(key + "y") + 0.2, d.getDouble(key + "z"),
+                player.getYRot(), player.getXRot());
+        player.fallDistance = 0.0F;
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, 1.25F);
+        player.displayClientMessage(Component.literal("§b✦ Đã dịch chuyển về Điểm #" + (slot == 2 ? 2 : 1) + "!"), true);
+    }
+
+    private static int countShards(ServerPlayer player) {
+        int total = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            ItemStack st = player.getInventory().getItem(i);
+            if (st.is(GojoJJKMod.REG_CURSED_SHARD.get())) total += st.getCount();
+        }
+        return total;
+    }
+
+    private static void consumeShards(ServerPlayer player, int need) {
+        int left = need;
+        for (int i = 0; i < player.getInventory().getContainerSize() && left > 0; i++) {
+            ItemStack st = player.getInventory().getItem(i);
+            if (st.is(GojoJJKMod.REG_CURSED_SHARD.get())) {
+                int take = Math.min(left, st.getCount());
+                st.shrink(take);
+                left -= take;
+            }
+        }
+    }
+
+    public static void quickForge(ServerPlayer player, int idx) {
+        int[] costs = {4, 5, 5, 6, 6, 6, 10, 10};
+        if (idx < 0 || idx >= costs.length) return;
+        int cost = costs[idx];
+        if (!player.isCreative() && countShards(player) < cost) {
+            player.displayClientMessage(Component.literal("§cCần §d" + cost + " Mảnh Chú Lực §c(Hiện có: " + countShards(player) + ")!"), true);
+            return;
+        }
+        if (!player.isCreative()) consumeShards(player, cost);
+        switch (idx) {
+            case 0 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_PLAYFUL_CLOUD.get()));
+            case 1 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SPLIT_SOUL_KATANA.get()));
+            case 2 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_DRAGON_BONE.get()));
+            case 3 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_KAMUTOKE.get()));
+            case 4 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_EXECUTIONER_SWORD.get()));
+            case 5 -> giveOrDrop(player, new ItemStack(GojoJJKMod.REG_INVERTED_SPEAR.get()));
+            case 6 -> {
+                giveOrDrop(player, GojoJJKMod.createGojoBlindfold());
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_GOJO_CHEST.get()));
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_GOJO_LEGS.get()));
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_GOJO_BOOTS.get()));
+            }
+            default -> {
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SUKUNA_CROWN.get()));
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SUKUNA_ROBE.get()));
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SUKUNA_HAKAMA.get()));
+                giveOrDrop(player, new ItemStack(GojoJJKMod.REG_SUKUNA_SANDALS.get()));
+            }
+        }
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 1.0F, 1.25F);
+        GojoJJKMod.sendVfx(player.serverLevel(), GojoVfxRenderer.VFX_RING, player.position().add(0, 1.0, 0),
+                Vec3.ZERO, 0.5F, 4.2F, 0xFFD84D, 0xFFFFFF, 16);
+        player.displayClientMessage(Component.literal("§a✦ Rèn nhanh thành công (-" + (player.isCreative() ? 0 : cost) + " Mảnh Chú Lực)!"), true);
     }
 }

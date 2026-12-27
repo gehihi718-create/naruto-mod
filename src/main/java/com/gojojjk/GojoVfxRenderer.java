@@ -39,6 +39,7 @@ public class GojoVfxRenderer {
     public static final int VFX_WEB = 9;
     public static final int VFX_PILLAR = 10;
     public static final int VFX_VEIL = 11;
+    public static final int VFX_ORE_PING = 12;
 
     private static final int MAX_ACTIVE_VFX = 48;
     private static final List<ClientVfx> EFFECTS = new CopyOnWriteArrayList<>();
@@ -142,6 +143,32 @@ public class GojoVfxRenderer {
             }
 
             tess.end();
+
+            // 3. Through-wall Six Eyes Ore Ping pass (depth test off, always restored in finally)
+            boolean hasOrePing = false;
+            for (ClientVfx fx : EFFECTS) {
+                if (fx.kind == VFX_ORE_PING) {
+                    hasOrePing = true;
+                    break;
+                }
+            }
+            if (hasOrePing) {
+                RenderSystem.disableDepthTest();
+                buf.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+                try {
+                    for (ClientVfx fx : EFFECTS) {
+                        if (fx.kind == VFX_ORE_PING) {
+                            float t = Math.min(1.0F, (fx.age + partialTick) / fx.duration);
+                            float pulse = 0.65F + 0.35F * (float) Math.sin(time * 0.25F);
+                            renderOrePing(buf, mat, (float) fx.x, (float) fx.y, (float) fx.z,
+                                    0.46F, fx.colorRgb, fx.coreRgb, (1.0F - t * 0.7F) * pulse);
+                        }
+                    }
+                    tess.end();
+                } finally {
+                    RenderSystem.enableDepthTest();
+                }
+            }
         } finally {
             RenderSystem.depthMask(true);
             RenderSystem.enableCull();
@@ -152,17 +179,18 @@ public class GojoVfxRenderer {
     }
 
     private static void renderPlayerAuras(BufferBuilder buf, Matrix4f mat, Vec3 p, int flags, float time) {
-        // Subtle always-on Sorcerer Cursed Energy Aura (zero packets, tiny GPU cost)
+        // Subtle always-on Sorcerer Cursed Energy Aura + 4 rising motes (zero packets)
         if ((flags & GojoJJKMod.FLAG_HUD_HIDDEN) == 0) {
             int auraCol = (flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0 ? 0xFF203A : 0x22D8FF;
-            drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.08F, (float) p.z, 0.72F, 0.84F, 20, auraCol, 0.28F);
-            for (int i = 0; i < 2; i++) {
-                float a = time * 0.11F + i * (float) Math.PI;
+            drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.08F, (float) p.z, 0.72F, 0.86F, 22, auraCol, 0.34F);
+            for (int i = 0; i < 4; i++) {
+                float a = time * 0.10F + i * (float) (Math.PI * 0.5);
+                float hOff = ((time * 0.04F + i * 0.55F) % 2.1F);
                 drawSphereShell(buf, mat,
-                        (float) (p.x + Math.cos(a) * 0.88),
-                        (float) (p.y + 0.9 + Math.sin(time * 0.14F + i * 2.0F) * 0.25),
-                        (float) (p.z + Math.sin(a) * 0.88),
-                        0.08F, 6, 4, auraCol, 0.65F);
+                        (float) (p.x + Math.cos(a) * (0.85 + Math.sin(hOff * 2.0F) * 0.12)),
+                        (float) (p.y + 0.18 + hOff),
+                        (float) (p.z + Math.sin(a) * (0.85 + Math.sin(hOff * 2.0F) * 0.12)),
+                        0.07F, 6, 4, (i % 2 == 0) ? auraCol : 0xFFFFFF, 0.72F * (1.0F - hOff * 0.38F));
             }
         }
         if ((flags & GojoJJKMod.FLAG_INFINITY) != 0) {
@@ -234,8 +262,9 @@ public class GojoVfxRenderer {
         float r = fx.radius + (fx.endRadius - fx.radius) * t;
         float alpha = Math.min(1.0F, fade * 1.4F);
 
-        drawSphereShell(buf, mat, cx, cy, cz, r, 14, 10, fx.colorRgb, 0.34F * alpha);
-        drawSphereShell(buf, mat, cx, cy, cz, r * 0.58F, 10, 7, fx.coreRgb, 0.82F * alpha);
+        drawSphereShell(buf, mat, cx, cy, cz, r * 1.24F, 12, 8, fx.colorRgb, 0.16F * alpha);
+        drawSphereShell(buf, mat, cx, cy, cz, r, 14, 10, fx.colorRgb, 0.38F * alpha);
+        drawSphereShell(buf, mat, cx, cy, cz, r * 0.58F, 10, 7, fx.coreRgb, 0.88F * alpha);
 
         // Two glowing tilted orbital rings (iconic anime energy convergence)
         drawTiltedRing(buf, mat, cx, cy, cz, r * 1.28F, Math.max(0.05F, r * 0.08F), 24,
@@ -554,6 +583,28 @@ public class GojoVfxRenderer {
             drawFlatRing(buf, mat, cx, ry, cz, Math.max(0.1F, rr - 0.45F), rr + 0.25F, 24, fx.coreRgb, 0.72F * alpha);
         }
         drawFlatRing(buf, mat, cx, cy + 0.15F, cz, Math.max(0.1F, r * 0.5F), r * 1.9F, 28, fx.colorRgb, 0.68F * alpha);
+    }
+
+    private static void renderOrePing(BufferBuilder buf, Matrix4f mat, float cx, float cy, float cz,
+                                      float hs, int colorRgb, int coreRgb, float alpha) {
+        float x0 = cx - hs, x1 = cx + hs;
+        float y0 = cy - hs, y1 = cy + hs;
+        float z0 = cz - hs, z1 = cz + hs;
+        float w = 0.04F;
+        // 12 wireframe cube edges + pulsing inner crystal
+        drawBeamSegment(buf, mat, x0, y0, z0, x1, y0, z0, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x1, y0, z0, x1, y0, z1, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x1, y0, z1, x0, y0, z1, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x0, y0, z1, x0, y0, z0, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x0, y1, z0, x1, y1, z0, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x1, y1, z0, x1, y1, z1, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x1, y1, z1, x0, y1, z1, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x0, y1, z1, x0, y1, z0, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x0, y0, z0, x0, y1, z0, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x1, y0, z0, x1, y1, z0, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x1, y0, z1, x1, y1, z1, w, colorRgb, alpha);
+        drawBeamSegment(buf, mat, x0, y0, z1, x0, y1, z1, w, colorRgb, alpha);
+        drawSphereShell(buf, mat, cx, cy, cz, 0.22F, 6, 4, coreRgb, alpha * 0.72F);
     }
 
     private static void renderVeilCurtain(BufferBuilder buf, Matrix4f mat, ClientVfx fx, float time) {

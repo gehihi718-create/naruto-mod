@@ -4,11 +4,11 @@ license="MIT"
 
 [[mods]]
 modId="gojojjk"
-version="8.1.0"
-displayName="JJK: Gojo & Sukuna v8.1 (Survival QoL)"
+version="9.0.0"
+displayName="JJK: Gojo & Sukuna v9.0 (HD & 8 Maps)"
 logoFile="gojo_logo.png"
 authors="Honored One Dev"
-description="""JJK v8.0.0 Final Grand Update: 20 Real Custom Humanoid JJK Character Entities with 64x64 skins (Gojo, Sukuna, Heian, Toji, Mahoraga, Yuta, Maki, Jogo, Hanami, Mahito, Kenjaku, Uraume, Choso, Kashimo, Naoya, Agito), 6 Craftable Cursed Weapons with Active Skills, 2 Full 3D Armor Sets with Set Bonuses, 18 Survival Crafting Recipes, World Cutting Slash, 4 Playable JJK Battle Maps, and Natural Survival Cursed Shrines!"""
+description="""JJK v9.0.0 Zero-Crash Mega Update: Fixed HumanoidArmorLayer ear crash, [M] 6-Tab Anime GUI with HD art & 1-Click Forge, 20 HD 128x128 Character Skins, 8 Playable JJK Maps with Preview Cards, Through-Wall Six Eyes Ore Radar, 2x Vein Mining, Auto-Smelt, Tree Capitator, Day/Weather Ritual, and 2 Personal Waypoints!"""
 
 [[dependencies.gojojjk]]
     modId="forge"

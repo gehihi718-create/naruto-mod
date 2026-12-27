@@ -144,10 +144,10 @@ import java.util.function.Supplier;
 public class GojoJJKMod {
 
     public static final String MODID = "gojojjk";
-    private static final String PROTOCOL_VERSION = "81";
+    private static final String PROTOCOL_VERSION = "90";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "hud_sync_v81"),
+            new ResourceLocation(MODID, "hud_sync_v90"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -203,6 +203,11 @@ public class GojoJJKMod {
     static final int MENU_TOGGLE_KEEPINV = 20;
     static final int MENU_REPAIR_HELD = 21;
     static final int MENU_SPAWN_SUPPLY_DROP = 22;
+    static final int MENU_SCAN_ORES = 23;
+    static final int MENU_DAY_WEATHER = 24;
+    static final int MENU_WAYPOINT_SAVE = 25;
+    static final int MENU_WAYPOINT_WARP = 26;
+    static final int MENU_QUICK_FORGE = 27;
 
     // Định danh kỹ năng & trang bị Satoru Gojo v5.0
     private static final String SKILL_LIMITLESS = "limitless_catalyst";
@@ -1611,6 +1616,11 @@ public class GojoJJKMod {
                 case MENU_TOGGLE_KEEPINV -> JjkSurvivalQoL.toggleKeepInventory(player);
                 case MENU_REPAIR_HELD -> JjkSurvivalQoL.repairHeldAndArmor(player);
                 case MENU_SPAWN_SUPPLY_DROP -> JjkSurvivalQoL.spawnSupplyDrop(player, true);
+                case MENU_SCAN_ORES -> JjkSurvivalQoL.scanNearbyOres(player);
+                case MENU_DAY_WEATHER -> JjkSurvivalQoL.castDayAndClearWeather(player);
+                case MENU_WAYPOINT_SAVE -> JjkSurvivalQoL.saveWaypoint(player, arg);
+                case MENU_WAYPOINT_WARP -> JjkSurvivalQoL.warpWaypoint(player, arg);
+                case MENU_QUICK_FORGE -> JjkSurvivalQoL.quickForge(player, arg);
                 default -> { }
             }
         } catch (Exception e) {
@@ -1631,8 +1641,8 @@ public class GojoJJKMod {
                 data.putInt(NBT_GRADE, 1);
                 giveIfMissing(player, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
 
-                sendTitle(player, "§b§lJJK GOJO & SUKUNA v7.0", "§fBấm §e[K] §fMở Menu • §e[G] §fĐổi 5 Chiêu • 3D Anime VFX", 10, 58, 15);
-                player.sendSystemMessage(Component.literal("§b§l[JJK v7.0] §fBấm §e[K] §fđể mở Bảng Điều Khiển (Chuyển §bGojo §f↔ §cSukuna§f, Cốt Truyện, Tháp Vô Tận, Boss)!"));
+                sendTitle(player, "§b§lJJK GOJO & SUKUNA v9.0", "§fBấm §e[M] §fMở Menu • §e[G] §fĐổi 5 Chiêu • 8 Bản Đồ & 3D HD", 10, 58, 15);
+                player.sendSystemMessage(Component.literal("§b§l[JJK v9.0] §fBấm §e[M] §fđể mở Bảng Điều Khiển (Gojo/Sukuna, 8 Bản Đồ, Rèn 1-Click, Tầm Quặng, Cốt Truyện, Boss)!"));
             }
             setCE(player, getMaxCE(player));
             syncHudToClient(player, FLASH_INFINITY, 14);
@@ -5586,6 +5596,10 @@ public class GojoJJKMod {
                                         case "jujutsu", "school", "dojo" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_JUJUTSU_HIGH);
                                         case "shinjuku" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SHINJUKU);
                                         case "shrine", "mieu" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SHRINE);
+                                        case "beach", "dagon" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_DAGON_BEACH);
+                                        case "ice", "uraume" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_ICE_PEAK);
+                                        case "void", "cosmos" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_VOID_SANCTUARY);
+                                        case "sendai", "colony" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SENDAI_COLONY);
                                         default -> JjkMapBuilder.returnHome(p);
                                     }
                                     return 1;
@@ -6314,7 +6328,7 @@ public class GojoJJKMod {
                 GLFW.GLFW_KEY_X, "key.categories.gojojjk");
         public static final KeyMapping KEY_MENU = new KeyMapping(
                 "key.gojojjk.menu", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_K, "key.categories.gojojjk");
+                GLFW.GLFW_KEY_M, "key.categories.gojojjk");
 
         @SubscribeEvent
         public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
@@ -6328,7 +6342,7 @@ public class GojoJJKMod {
 
         @SubscribeEvent
         public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerAboveAll("gojo_anime_hud_v70", (gui, g, partialTick, width, height) -> {
+            event.registerAboveAll("gojo_anime_hud_v90", (gui, g, partialTick, width, height) -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui || !ClientHudState.synced) {
                     return;
@@ -6696,7 +6710,7 @@ public class GojoJJKMod {
                     : new int[]{0xFF2C9EFF, 0xFFFFD84D, 0xFFFF2C44, 0xFFB83BFF, 0xFF56E4FF};
             ResourceLocation atlas = sukuna ? SUKUNA_ICONS_TEX : HUD_ICONS_TEX;
 
-            g.drawString(font, "§7[G] Đổi Chiêu  •  §e[K] Menu JJK", startX, startY - 10, 0xCBD5E1, true);
+            g.drawString(font, "§7[G] Đổi Chiêu  •  §e[M] Menu JJK", startX, startY - 10, 0xCBD5E1, true);
             for (int i = 0; i < count; i++) {
                 int sx = startX + i * (slotSize + gap);
                 boolean selected = (i == activeMode);
