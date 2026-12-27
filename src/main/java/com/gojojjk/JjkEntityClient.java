@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class JjkEntityClient {
 
     private static final Set<String> VALID_SKINS = Set.of(
-            "sukuna", "sukuna_heian", "toji", "mahoraga", "jogo", "hanami", "mahito",
+            "gojo", "sukuna", "sukuna_heian", "toji", "mahoraga", "jogo", "hanami", "mahito",
             "kenjaku", "uraume", "choso", "kashimo", "naoya", "agito", "yuta", "maki",
             "finger_bearer", "fly_head", "transfigured_human", "blood_curse", "cursed_womb"
     );

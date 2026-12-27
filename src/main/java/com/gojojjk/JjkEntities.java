@@ -4,6 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -25,8 +27,11 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import javax.annotation.Nullable;
+import java.util.UUID;
+
 /**
- * Real custom humanoid JJK character entity replacing vanilla zombies/skeletons.
+ * Real custom humanoid JJK character entity (supports both Hostile Bosses & Friendly Solo AI Allies).
  */
 @Mod.EventBusSubscriber(modid = GojoJJKMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class JjkEntities {
@@ -51,6 +56,12 @@ public class JjkEntities {
                 SynchedEntityData.defineId(JjkCharacterEntity.class, EntityDataSerializers.STRING);
         private static final EntityDataAccessor<Float> DATA_SCALE =
                 SynchedEntityData.defineId(JjkCharacterEntity.class, EntityDataSerializers.FLOAT);
+        private static final EntityDataAccessor<Boolean> DATA_ALLY =
+                SynchedEntityData.defineId(JjkCharacterEntity.class, EntityDataSerializers.BOOLEAN);
+
+        @Nullable
+        public UUID ownerId;
+        public long despawnTick = 0L;
 
         public JjkCharacterEntity(EntityType<? extends Monster> type, Level level) {
             super(type, level);
@@ -71,6 +82,7 @@ public class JjkEntities {
             super.defineSynchedData();
             this.entityData.define(DATA_CHAR_ID, "sukuna");
             this.entityData.define(DATA_SCALE, 1.0F);
+            this.entityData.define(DATA_ALLY, false);
         }
 
         @Override
@@ -81,7 +93,10 @@ public class JjkEntities {
             this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 18.0F));
             this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
             this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-            this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+            this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+                    e -> !this.isAlly()));
+            this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
+                    e -> this.isAlly() && !(e instanceof JjkCharacterEntity jc && jc.isAlly())));
         }
 
         public String getCharId() {
@@ -101,22 +116,55 @@ public class JjkEntities {
             this.entityData.set(DATA_SCALE, Math.max(0.75F, Math.min(1.85F, scale)));
         }
 
+        public boolean isAlly() {
+            return this.entityData.get(DATA_ALLY);
+        }
+
+        public void setAlly(boolean ally) {
+            this.entityData.set(DATA_ALLY, ally);
+        }
+
+        public void setOwner(UUID owner, long expireTick) {
+            this.ownerId = owner;
+            this.despawnTick = expireTick;
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            if (!this.level().isClientSide && this.isAlly() && this.level() instanceof ServerLevel sl) {
+                long now = sl.getGameTime();
+                if (despawnTick > 0L && now >= despawnTick) {
+                    this.discard();
+                    return;
+                }
+                if (now % 20 == 0 && ownerId != null) {
+                    ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(ownerId);
+                    if (owner != null && owner.level() == sl && owner.distanceToSqr(this) > 16.0 * 16.0) {
+                        this.teleportTo(owner.getX() + 2.0, owner.getY() + 0.1, owner.getZ() + 2.0);
+                    }
+                }
+            }
+        }
+
         @Override
         public void addAdditionalSaveData(CompoundTag tag) {
             super.addAdditionalSaveData(tag);
             tag.putString("jjk_char_id", getCharId());
             tag.putFloat("jjk_visual_scale", getVisualScale());
+            tag.putBoolean("jjk_is_ally", isAlly());
+            if (ownerId != null) {
+                tag.putUUID("jjk_owner_id", ownerId);
+            }
         }
 
         @Override
         public void readAdditionalSaveData(CompoundTag tag) {
             super.readAdditionalSaveData(tag);
-            if (tag.contains("jjk_char_id")) {
-                setCharId(tag.getString("jjk_char_id"));
-            }
-            if (tag.contains("jjk_visual_scale")) {
-                setVisualScale(tag.getFloat("jjk_visual_scale"));
-            }
+            if (tag.contains("jjk_char_id")) setCharId(tag.getString("jjk_char_id"));
+            if (tag.contains("jjk_visual_scale")) setVisualScale(tag.getFloat("jjk_visual_scale"));
+            if (tag.contains("jjk_is_ally")) setAlly(tag.getBoolean("jjk_is_ally"));
+            if (tag.hasUUID("jjk_owner_id")) ownerId = tag.getUUID("jjk_owner_id");
         }
     }
 }

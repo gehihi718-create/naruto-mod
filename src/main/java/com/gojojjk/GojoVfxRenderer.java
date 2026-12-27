@@ -181,7 +181,9 @@ public class GojoVfxRenderer {
     private static void renderPlayerAuras(BufferBuilder buf, Matrix4f mat, Vec3 p, int flags, float time) {
         // Subtle always-on Sorcerer Cursed Energy Aura + 4 rising motes (zero packets)
         if ((flags & GojoJJKMod.FLAG_HUD_HIDDEN) == 0) {
-            int auraCol = (flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0 ? 0xFF203A : 0x22D8FF;
+            boolean isSuk = (flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0;
+            boolean isYuta = (flags & GojoJJKMod.FLAG_YUTA_FORM) != 0;
+            int auraCol = isYuta ? 0xF472B6 : (isSuk ? 0xFF203A : 0x22D8FF);
             drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.08F, (float) p.z, 0.72F, 0.86F, 22, auraCol, 0.34F);
             for (int i = 0; i < 4; i++) {
                 float a = time * 0.10F + i * (float) (Math.PI * 0.5);
@@ -193,9 +195,17 @@ public class GojoVfxRenderer {
                         0.07F, 6, 4, (i % 2 == 0) ? auraCol : 0xFFFFFF, 0.72F * (1.0F - hOff * 0.38F));
             }
         }
+        if ((flags & GojoJJKMod.FLAG_RIKA_RING) != 0) {
+            drawFlatRing(buf, mat, (float) p.x, (float) p.y + 2.34F, (float) p.z, 0.56F, 0.72F, 20, 0xFFD84D, 0.82F);
+            drawTiltedRing(buf, mat, (float) p.x, (float) p.y + 1.2F, (float) p.z, 1.32F, 0.045F, 20, 0.5F, time * 0.14F, 0xF472B6, 0.58F);
+        }
         if ((flags & GojoJJKMod.FLAG_INFINITY) != 0) {
             float cy = (float) p.y + 1.0F;
-            if ((flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0) {
+            if ((flags & GojoJJKMod.FLAG_YUTA_FORM) != 0) {
+                drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.10F, (float) p.z, 1.05F, 1.34F, 24, 0xF472B6, 0.58F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.48F, 0.055F, 24, 0.62F, time * 0.11F, 0xF472B6, 0.74F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.56F, 0.045F, 24, -0.62F, -time * 0.09F, 0xFFD84D, 0.56F);
+            } else if ((flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0) {
                 // Sukuna's Crimson Cursed Armor
                 drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.10F, (float) p.z, 1.05F, 1.32F, 24, 0xCC0A22, 0.52F);
                 drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.44F, 0.055F, 24,
@@ -496,6 +506,10 @@ public class GojoVfxRenderer {
             } else if (name.contains("AGITO")) {
                 drawFlatRing(buf, mat, fx, fy + 0.14F, fz, 1.3F, 1.7F, 24, 0x45FF88, 0.56F);
                 drawFlatRing(buf, mat, fx, fy + h + 0.25F, fz, 0.65F, 0.92F, 18, 0xFFE97A, 0.72F);
+                rendered++;
+            } else if (name.contains("GOJO")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.15F, 1.48F, 22, 0x2CE8FF, 0.65F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.55F, fz, 1.42F, 0.05F, 22, 0.5F, time * 0.10F, 0xFFFFFF, 0.60F);
                 rendered++;
             } else if (name.contains("YUTA")) {
                 drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.25F, 1.62F, 24, 0xF472B6, 0.62F);

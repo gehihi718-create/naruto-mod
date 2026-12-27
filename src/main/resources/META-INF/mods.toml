@@ -4,11 +4,12 @@ license="MIT"
 
 [[mods]]
 modId="gojojjk"
-version="9.0.0"
-displayName="JJK: Gojo & Sukuna v9.0 (HD & 8 Maps)"
+version="10.0.0"
+displayName="JJK: Gojo • Sukuna • Yuta v10.0 (Grand Finale)"
 logoFile="gojo_logo.png"
+logoBlur=false
 authors="Honored One Dev"
-description="""JJK v9.0.0 Zero-Crash Mega Update: Fixed HumanoidArmorLayer ear crash, [M] 6-Tab Anime GUI with HD art & 1-Click Forge, 20 HD 128x128 Character Skins, 8 Playable JJK Maps with Preview Cards, Through-Wall Six Eyes Ore Radar, 2x Vein Mining, Auto-Smelt, Tree Capitator, Day/Weather Ritual, and 2 Personal Waypoints!"""
+description="""JJK v10.0.0 Grand Finale: Modpack artwork (pack.png & 1024x512 Trinity banner), 3rd Playable Character Yuta & Rika with 5 3D skills & HD cut-in, Rika's Promise Ring (+25% DMG), Friendly AI Allies (Gojo/Yuta/Maki/Mahoraga) for solo play, 4-Branch Permanent Skill Tree, [M] 6-Tab Anime GUI, 21 HD 128x128 skins, 8 JJK Maps, and zero-crash survival QoL."""
 
 [[dependencies.gojojjk]]
     modId="forge"

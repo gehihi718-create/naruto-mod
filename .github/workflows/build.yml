@@ -44,7 +44,7 @@ jobs:
           sed -i 's/^mod_id=.*/mod_id=gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_group_id=.*/mod_group_id=com.gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_name=.*/mod_name=JJK Satoru Gojo Mod/' mdk_temp/gradle.properties
-          sed -i 's/^mod_version=.*/mod_version=9.0.0/' mdk_temp/gradle.properties
+          sed -i 's/^mod_version=.*/mod_version=10.0.0/' mdk_temp/gradle.properties
 
       - name: Build Jar
         working-directory: mdk_temp
@@ -57,16 +57,20 @@ jobs:
           echo "Inspecting: $JAR_FILE"
           jar tf "$JAR_FILE" > jar_contents.txt
           REQUIRED=(
+            "pack.png"
             "gojo_logo.png"
             "assets/gojojjk/textures/gui/gojo_logo.png"
             "assets/gojojjk/textures/gui/gojo_hud_icons.png"
             "assets/gojojjk/textures/gui/sukuna_hud_icons.png"
+            "assets/gojojjk/textures/gui/yuta_hud_icons.png"
             "assets/gojojjk/textures/gui/cutin_gojo_eyes.png"
             "assets/gojojjk/textures/gui/cutin_purple.png"
             "assets/gojojjk/textures/gui/cutin_sukuna.png"
             "assets/gojojjk/textures/gui/cutin_honored.png"
+            "assets/gojojjk/textures/gui/cutin_yuta.png"
             "assets/gojojjk/textures/gui/maps/map_1.png"
             "assets/gojojjk/textures/gui/maps/map_8.png"
+            "assets/gojojjk/textures/entity/gojo.png"
             "assets/gojojjk/textures/entity/sukuna.png"
             "assets/gojojjk/textures/entity/mahoraga.png"
             "assets/gojojjk/textures/entity/yuta.png"
@@ -75,11 +79,14 @@ jobs:
             "assets/gojojjk/textures/item/split_soul_katana.png"
             "assets/gojojjk/textures/item/kamutoke.png"
             "assets/gojojjk/textures/item/cursed_shard.png"
+            "assets/gojojjk/textures/item/rika_ring.png"
             "assets/gojojjk/textures/models/armor/gojo_uniform_layer_1.png"
             "assets/gojojjk/textures/models/armor/sukuna_robe_layer_1.png"
             "data/gojojjk/recipes/playful_cloud.json"
             "data/gojojjk/recipes/sukuna_robe.json"
+            "data/gojojjk/recipes/rika_ring.json"
             "assets/gojojjk/models/item/special_grade_chest.json"
+            "assets/gojojjk/models/item/rika_ring.json"
             "assets/gojojjk/textures/item/limitless_catalyst.png"
             "assets/gojojjk/textures/models/armor/gojo_blindfold_layer_1.png"
             "assets/gojojjk/lang/vi_vn.json"
