@@ -2654,7 +2654,7 @@ public class GojoJJKMod {
         if (!checkCooldown(player, SKILL_BLUE, 44) || !consumeCE(player, 24, "Ngôn Linh: Đứng Yên!")) return;
         ServerLevel level = player.serverLevel();
         Vec3 c = player.position().add(0, 1.0, 0);
-        float dmgMult = getTotalSkillDamageMultiplier(player, false);
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
         sendVfx(level, GojoVfxRenderer.VFX_RING, c, Vec3.ZERO, 0.8F, 11.5F, 0xFF66B8, 0xFFD84D, 18);
         sendVfx(level, GojoVfxRenderer.VFX_RING, c.add(0, 0.5, 0), Vec3.ZERO, 0.5F, 8.5F, 0xFFD84D, 0xFFFFFF, 14);
         int hits = 0;
@@ -2677,7 +2677,7 @@ public class GojoJJKMod {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle().normalize();
         Vec3 end = eye.add(look.scale(11.0));
-        float dmgMult = getTotalSkillDamageMultiplier(player, false);
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
         sendVfx(level, GojoVfxRenderer.VFX_BEAM, eye.add(0, -0.2, 0), end, 0.75F, 0.75F, 0xFF66B8, 0xFFD84D, 14);
         for (int i = 0; i < 4; i++) {
             sendVfx(level, GojoVfxRenderer.VFX_SLASH, eye.add(look.scale(3.0 + i * 2.1)),
@@ -2701,7 +2701,7 @@ public class GojoJJKMod {
         ServerLevel level = player.serverLevel();
         Vec3 look = player.getLookAngle().normalize();
         Vec3 hitPos = player.position().add(look.scale(4.2)).add(0, 1.0, 0);
-        float dmgMult = getTotalSkillDamageMultiplier(player, false);
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
         sendVfx(level, GojoVfxRenderer.VFX_DOME, hitPos, Vec3.ZERO, 0.6F, 4.8F, 0x93E8FF, 0xFF66B8, 16);
         sendVfx(level, GojoVfxRenderer.VFX_RING, hitPos, Vec3.ZERO, 0.8F, 7.2F, 0xFFFFFF, 0x67E8F9, 14);
         sendVfx(level, GojoVfxRenderer.VFX_SLASH, hitPos, new Vec3(player.getYRot() * Math.PI / 180.0, 0.3, 0), 2.2F, 5.6F, 0x93E8FF, 0xFFFFFF, 14);
@@ -2727,7 +2727,7 @@ public class GojoJJKMod {
             return;
         }
         Vec3 end = start.add(look.scale(26.0));
-        float dmgMult = getTotalSkillDamageMultiplier(player, false);
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
         sendVfx(level, GojoVfxRenderer.VFX_BEAM, start, end, 1.45F, 1.45F, 0xFF66B8, 0xFFD84D, 28);
         sendVfx(level, GojoVfxRenderer.VFX_RING, start.add(look.scale(1.8)), Vec3.ZERO, 0.8F, 5.2F, 0xFFD84D, 0xFFFFFF, 18);
         sendVfx(level, GojoVfxRenderer.VFX_PILLAR, end.add(0, -1.0, 0), Vec3.ZERO, 2.4F, 12.0F, 0xFF66B8, 0xFFFFFF, 22);
@@ -2748,7 +2748,7 @@ public class GojoJJKMod {
         if (!checkCooldown(player, SKILL_DOMAIN, 320) || !consumeCE(player, 110, "Chân Nhạn Tương Ái")) return;
         ServerLevel level = player.serverLevel();
         Vec3 c = player.position();
-        float dmgMult = getTotalSkillDamageMultiplier(player, false);
+        float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
         sendVfx(level, GojoVfxRenderer.VFX_DOME, c, Vec3.ZERO, 2.0F, 14.0F, 0xFF66B8, 0xFFD84D, 55);
         sendVfx(level, GojoVfxRenderer.VFX_RING, c.add(0, 0.2, 0), Vec3.ZERO, 1.0F, 15.0F, 0xFFD84D, 0xFFFFFF, 32);
         for (int i = 0; i < 6; i++) {
