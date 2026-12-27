@@ -4,11 +4,11 @@ license="MIT"
 
 [[mods]]
 modId="gojojjk"
-version="6.0.0"
-displayName="JJK: Satoru Gojo v6.0 (3D Anime VFX)"
+version="7.0.0"
+displayName="JJK: Satoru Gojo & Sukuna v7.0"
 logoFile="gojo_logo.png"
 authors="Honored One Dev"
-description="""Satoru Gojo Mod v6.0.0: Real 3D OpenGL Anime VFX, Zero-Clutter 1-Item Survival + 5-Slot Ability Bar, 17 Cursed Spirits & Bosses with 3D Telegraph Attacks (Choso, Kashimo, Naoya, Sukuna Heian), 7-Chapter JJK Story Campaign, Endless Roguelike Tower with Boons, and Clickable /gojo menu!"""
+description="""JJK v7.0.0 Awakened Clash & Dual Vessel: Playable Satoru Gojo AND Ryomen Sukuna (switch anytime with [K]), custom Anime GUI Dashboard & 3-Card Endless Boon Screen, HD Anime Cut-In Portrait Banners, Camera Shake + Dynamic FOV + Speedlines, Interactive 3D Beam Clashes, Live 3D Boss Auras, 3D Malevolent Shrine Torii Gate, and 3D Veil Curtain!"""
 
 [[dependencies.gojojjk]]
     modId="forge"

@@ -44,7 +44,7 @@ jobs:
           sed -i 's/^mod_id=.*/mod_id=gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_group_id=.*/mod_group_id=com.gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_name=.*/mod_name=JJK Satoru Gojo Mod/' mdk_temp/gradle.properties
-          sed -i 's/^mod_version=.*/mod_version=6.0.0/' mdk_temp/gradle.properties
+          sed -i 's/^mod_version=.*/mod_version=7.0.0/' mdk_temp/gradle.properties
 
       - name: Build Jar
         working-directory: mdk_temp
@@ -58,6 +58,11 @@ jobs:
           jar tf "$JAR_FILE" > jar_contents.txt
           REQUIRED=(
             "assets/gojojjk/textures/gui/gojo_hud_icons.png"
+            "assets/gojojjk/textures/gui/sukuna_hud_icons.png"
+            "assets/gojojjk/textures/gui/cutin_gojo_eyes.png"
+            "assets/gojojjk/textures/gui/cutin_purple.png"
+            "assets/gojojjk/textures/gui/cutin_sukuna.png"
+            "assets/gojojjk/textures/gui/cutin_honored.png"
             "assets/gojojjk/models/item/special_grade_chest.json"
             "assets/gojojjk/textures/item/limitless_catalyst.png"
             "assets/gojojjk/textures/models/armor/gojo_blindfold_layer_1.png"

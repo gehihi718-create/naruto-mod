@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -33,6 +35,10 @@ public class GojoVfxRenderer {
     public static final int VFX_SLASH = 5;
     public static final int VFX_DOME = 6;
     public static final int VFX_WHEEL = 7;
+    public static final int VFX_SHRINE = 8;
+    public static final int VFX_WEB = 9;
+    public static final int VFX_PILLAR = 10;
+    public static final int VFX_VEIL = 11;
 
     private static final int MAX_ACTIVE_VFX = 48;
     private static final List<ClientVfx> EFFECTS = new CopyOnWriteArrayList<>();
@@ -84,9 +90,6 @@ public class GojoVfxRenderer {
         boolean hasPlayerAura = (flags & (GojoJJKMod.FLAG_INFINITY | GojoJJKMod.FLAG_HONORED_ONE
                 | GojoJJKMod.FLAG_WHEEL_EQUIPPED | GojoJJKMod.FLAG_SIMPLE_DOMAIN
                 | GojoJJKMod.FLAG_FALLING_BLOSSOM)) != 0;
-        if (EFFECTS.isEmpty() && !hasPlayerAura) {
-            return;
-        }
 
         float partialTick = event.getPartialTick();
         Vec3 cam = event.getCamera().getPosition();
@@ -114,6 +117,9 @@ public class GojoVfxRenderer {
                 renderPlayerAuras(buf, mat, pPos, flags, time);
             }
 
+            // 1b. Zero-packet live 3D visuals attached directly to nearby Bosses
+            renderBossEntityAuras(buf, mat, mc, partialTick, time);
+
             // 2. Network-driven 3D Anime VFX
             for (ClientVfx fx : EFFECTS) {
                 float t = Math.min(1.0F, (fx.age + partialTick) / fx.duration);
@@ -126,6 +132,10 @@ public class GojoVfxRenderer {
                     case VFX_SLASH -> renderSlashArc(buf, mat, fx, t, fade);
                     case VFX_DOME -> renderDomainDome(buf, mat, fx, t, time);
                     case VFX_WHEEL -> renderDharmaWheel(buf, mat, fx.x, fx.y, fx.z, fx.radius, time * 0.08F, fx.colorRgb, 0.92F * fade);
+                    case VFX_SHRINE -> renderMalevolentShrine(buf, mat, fx, time);
+                    case VFX_WEB -> renderSpiderweb(buf, mat, fx, t, fade);
+                    case VFX_PILLAR -> renderFlamePillar(buf, mat, fx, t, fade, time);
+                    case VFX_VEIL -> renderVeilCurtain(buf, mat, fx, time);
                     default -> { }
                 }
             }
@@ -143,11 +153,20 @@ public class GojoVfxRenderer {
     private static void renderPlayerAuras(BufferBuilder buf, Matrix4f mat, Vec3 p, int flags, float time) {
         if ((flags & GojoJJKMod.FLAG_INFINITY) != 0) {
             float cy = (float) p.y + 1.0F;
-            drawSphereShell(buf, mat, (float) p.x, cy, (float) p.z, 1.38F, 12, 8, 0x22D8FF, 0.07F);
-            drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.48F, 0.045F, 24,
-                    0.55F, time * 0.07F, 0x45EEFF, 0.58F);
-            drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.56F, 0.04F, 24,
-                    -0.65F, -time * 0.055F, 0xB8F8FF, 0.44F);
+            if ((flags & GojoJJKMod.FLAG_SUKUNA_FORM) != 0) {
+                // Sukuna's Crimson Cursed Armor
+                drawFlatRing(buf, mat, (float) p.x, (float) p.y + 0.10F, (float) p.z, 1.05F, 1.32F, 24, 0xCC0A22, 0.52F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.44F, 0.055F, 24,
+                        0.68F, time * 0.12F, 0xFF1F38, 0.72F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.54F, 0.045F, 24,
+                        -0.72F, -time * 0.10F, 0xFF9AA8, 0.48F);
+            } else {
+                drawSphereShell(buf, mat, (float) p.x, cy, (float) p.z, 1.38F, 12, 8, 0x22D8FF, 0.07F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.48F, 0.045F, 24,
+                        0.55F, time * 0.07F, 0x45EEFF, 0.58F);
+                drawTiltedRing(buf, mat, (float) p.x, cy, (float) p.z, 1.56F, 0.04F, 24,
+                        -0.65F, -time * 0.055F, 0xB8F8FF, 0.44F);
+            }
         }
         if ((flags & GojoJJKMod.FLAG_HONORED_ONE) != 0) {
             drawFlatRing(buf, mat, (float) p.x, (float) p.y + 2.38F, (float) p.z,
@@ -375,6 +394,168 @@ public class GojoVfxRenderer {
             float ez = cz + (float) Math.sin(a) * radius * 1.06F;
             drawBeamSegment(buf, mat, cx, cy, cz, ex, cy, ez, radius * 0.055F, colorRgb, alpha);
             drawSphereShell(buf, mat, ex, cy, ez, radius * 0.13F, 6, 4, 0xFFE97A, alpha);
+        }
+    }
+
+    private static void renderBossEntityAuras(BufferBuilder buf, Matrix4f mat, Minecraft mc, float partialTick, float time) {
+        if (mc.level == null || mc.player == null) return;
+        int rendered = 0;
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (rendered >= 12) break;
+            if (!(e instanceof LivingEntity le) || le == mc.player || !le.isAlive() || !le.hasCustomName()) continue;
+            if (le.distanceToSqr(mc.player) > 48.0 * 48.0) continue;
+            String name = le.getCustomName().getString().toUpperCase();
+            if (name.isEmpty()) continue;
+
+            double ex = le.xOld + (le.getX() - le.xOld) * partialTick;
+            double ey = le.yOld + (le.getY() - le.yOld) * partialTick;
+            double ez = le.zOld + (le.getZ() - le.zOld) * partialTick;
+            float fx = (float) ex, fy = (float) ey, fz = (float) ez;
+            float h = Math.max(1.8F, le.getBbHeight());
+
+            if (name.contains("MAHORAGA")) {
+                renderDharmaWheel(buf, mat, ex, ey + h + 0.72, ez, 1.18F, time * 0.065F, 0xFFD84D, 0.92F);
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.25F, 1.55F, 24, 0xFFD84D, 0.45F);
+                rendered++;
+            } else if (name.contains("SUKUNA")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.35F, 1.72F, 24, 0xE6152A, 0.65F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.55F, fz, 1.65F, 0.07F, 24, 0.62F, time * 0.11F, 0xFF2842, 0.68F);
+                if (name.contains("HEIAN")) {
+                    drawTiltedRing(buf, mat, fx, fy + h * 0.55F, fz, 1.95F, 0.06F, 24, -0.68F, -time * 0.13F, 0xFF99AA, 0.62F);
+                    drawFlatRing(buf, mat, fx, fy + h + 0.35F, fz, 0.75F, 1.05F, 20, 0xFF142E, 0.78F);
+                }
+                rendered++;
+            } else if (name.contains("JOGO")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.0F, 1.28F, 20, 0xFF6A18, 0.55F);
+                for (int i = 0; i < 3; i++) {
+                    float a = time * 0.12F + i * 2.094F;
+                    drawSphereShell(buf, mat, fx + (float) Math.cos(a) * 1.45F,
+                            fy + h * 0.6F + (float) Math.sin(time * 0.18F + i) * 0.35F,
+                            fz + (float) Math.sin(a) * 1.45F, 0.24F, 6, 4, 0xFF5512, 0.85F);
+                }
+                rendered++;
+            } else if (name.contains("URAUME")) {
+                drawTiltedRing(buf, mat, fx, fy + h * 0.55F, fz, 1.5F, 0.06F, 22, 0.45F, time * 0.09F, 0x8EF2FF, 0.72F);
+                for (int i = 0; i < 4; i++) {
+                    float a = -time * 0.09F + i * 1.571F;
+                    drawSphereShell(buf, mat, fx + (float) Math.cos(a) * 1.38F, fy + h * 0.7F,
+                            fz + (float) Math.sin(a) * 1.38F, 0.16F, 6, 4, 0xDDF9FF, 0.82F);
+                }
+                rendered++;
+            } else if (name.contains("KENJAKU")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.5F, 1.9F, 24, 0x7A2BFF, 0.58F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.5F, fz, 1.65F, 0.065F, 24, 0.22F, -time * 0.07F, 0x3D0F7A, 0.68F);
+                rendered++;
+            } else if (name.contains("KASHIMO")) {
+                drawTiltedRing(buf, mat, fx, fy + h * 0.52F, fz, 1.48F, 0.06F, 20, 0.78F, time * 0.24F, 0x36E8FF, 0.80F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.52F, fz, 1.62F, 0.05F, 20, -0.75F, -time * 0.22F, 0xFFE66D, 0.66F);
+                rendered++;
+            } else if (name.contains("AGITO")) {
+                drawFlatRing(buf, mat, fx, fy + 0.14F, fz, 1.3F, 1.7F, 24, 0x45FF88, 0.56F);
+                drawFlatRing(buf, mat, fx, fy + h + 0.25F, fz, 0.65F, 0.92F, 18, 0xFFE97A, 0.72F);
+                rendered++;
+            } else if (name.contains("MAHITO") || name.contains("HANAMI") || name.contains("CHOSO")
+                    || name.contains("NAOYA") || name.contains("TOJI")) {
+                int col = name.contains("MAHITO") ? 0xB84DFF
+                        : (name.contains("HANAMI") ? 0x34D399
+                        : (name.contains("CHOSO") ? 0xE6152A : 0xDCE8FF));
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.05F, 1.32F, 20, col, 0.58F);
+                rendered++;
+            }
+        }
+    }
+
+    private static void renderMalevolentShrine(BufferBuilder buf, Matrix4f mat, ClientVfx fx, float time) {
+        float open = Math.min(1.0F, (fx.age + 1.0F) / 10.0F);
+        float close = Math.min(1.0F, (fx.duration - fx.age) / 12.0F);
+        float alpha = Math.min(open, close);
+        float cx = (float) fx.x, cy = (float) fx.y, cz = (float) fx.z;
+        float s = Math.max(0.6F, fx.radius * 0.35F);
+
+        // Ground blood-sigil circle
+        drawFlatRing(buf, mat, cx, cy + 0.12F, cz, fx.radius - 0.5F, fx.radius, 32, 0xCC0A22, 0.62F * alpha);
+        drawFlatRing(buf, mat, cx, cy + 0.14F, cz, s * 1.1F, s * 1.4F, 24, 0xFF2842, 0.75F * alpha);
+
+        // Twin tall Torii pillars
+        float pOff = s * 1.15F;
+        float h = s * 2.4F;
+        drawBeamSegment(buf, mat, cx - pOff, cy, cz, cx - pOff, cy + h, cz, s * 0.13F, 0xCC0A22, 0.88F * alpha);
+        drawBeamSegment(buf, mat, cx + pOff, cy, cz, cx + pOff, cy + h, cz, s * 0.13F, 0xCC0A22, 0.88F * alpha);
+        // Inner white glowing core along pillars
+        drawBeamSegment(buf, mat, cx - pOff, cy, cz, cx - pOff, cy + h, cz, s * 0.045F, 0xFFD8DE, 0.65F * alpha);
+        drawBeamSegment(buf, mat, cx + pOff, cy, cz, cx + pOff, cy + h, cz, s * 0.045F, 0xFFD8DE, 0.65F * alpha);
+
+        // Lower Nuki crossbar
+        drawBeamSegment(buf, mat, cx - pOff * 1.45F, cy + h * 0.76F, cz, cx + pOff * 1.45F, cy + h * 0.76F, cz,
+                s * 0.11F, 0xFF1F38, 0.88F * alpha);
+        // Top curved Kasagi lintel (3-segment upturned roof)
+        drawBeamSegment(buf, mat, cx - pOff * 1.85F, cy + h * 1.08F, cz, cx - pOff * 0.8F, cy + h * 0.96F, cz,
+                s * 0.17F, 0xE60F2A, 0.92F * alpha);
+        drawBeamSegment(buf, mat, cx - pOff * 0.8F, cy + h * 0.96F, cz, cx + pOff * 0.8F, cy + h * 0.96F, cz,
+                s * 0.17F, 0xE60F2A, 0.92F * alpha);
+        drawBeamSegment(buf, mat, cx + pOff * 0.8F, cy + h * 0.96F, cz, cx + pOff * 1.85F, cy + h * 1.08F, cz,
+                s * 0.17F, 0xE60F2A, 0.92F * alpha);
+
+        // Center shrine plaque & pulsing crimson core orb
+        drawBeamSegment(buf, mat, cx, cy + h * 0.76F, cz, cx, cy + h * 0.96F, cz, s * 0.16F, 0xFFD54F, 0.82F * alpha);
+        float pulse = 0.85F + 0.15F * (float) Math.sin(time * 0.25F);
+        drawSphereShell(buf, mat, cx, cy + h * 0.42F, cz, s * 0.38F * pulse, 10, 7, 0xFF1A34, 0.58F * alpha);
+        drawTiltedRing(buf, mat, cx, cy + h * 0.42F, cz, s * 0.72F, 0.08F, 20, 0.55F, time * 0.16F, 0xFF99AA, 0.72F * alpha);
+    }
+
+    private static void renderSpiderweb(BufferBuilder buf, Matrix4f mat, ClientVfx fx, float t, float fade) {
+        float cx = (float) fx.x, cy = (float) fx.y + 0.12F, cz = (float) fx.z;
+        float r = fx.radius + (fx.endRadius - fx.radius) * (1.0F - (1.0F - t) * (1.0F - t));
+        float alpha = Math.min(1.0F, fade * 1.4F);
+        for (int i = 0; i < 8; i++) {
+            float a = i * (float) (Math.PI * 0.25);
+            drawBeamSegment(buf, mat, cx, cy, cz,
+                    cx + (float) Math.cos(a) * r, cy, cz + (float) Math.sin(a) * r,
+                    0.09F, fx.colorRgb, 0.9F * alpha);
+        }
+        drawFlatRing(buf, mat, cx, cy, cz, r * 0.30F - 0.10F, r * 0.30F + 0.10F, 8, fx.coreRgb, 0.85F * alpha);
+        drawFlatRing(buf, mat, cx, cy, cz, r * 0.62F - 0.12F, r * 0.62F + 0.12F, 8, fx.colorRgb, 0.82F * alpha);
+        drawFlatRing(buf, mat, cx, cy, cz, r - 0.16F, r + 0.12F, 8, fx.coreRgb, 0.92F * alpha);
+    }
+
+    private static void renderFlamePillar(BufferBuilder buf, Matrix4f mat, ClientVfx fx, float t, float fade, float time) {
+        float cx = (float) fx.x, cy = (float) fx.y, cz = (float) fx.z;
+        float r = fx.radius + (fx.endRadius - fx.radius) * t;
+        float height = 18.0F * (0.45F + 0.55F * Math.min(1.0F, t * 2.5F));
+        float alpha = Math.min(1.0F, fade * 1.45F);
+
+        drawBeamSegment(buf, mat, cx, cy, cz, cx, cy + height, cz, r * 0.68F, fx.colorRgb, 0.52F * alpha);
+        drawBeamSegment(buf, mat, cx, cy, cz, cx, cy + height, cz, r * 0.32F, fx.coreRgb, 0.92F * alpha);
+        for (int i = 0; i < 4; i++) {
+            float ry = cy + ((time * 0.45F + i * 4.5F) % height);
+            float rr = r * (0.95F + 0.28F * (float) Math.sin(time * 0.25F + i));
+            drawFlatRing(buf, mat, cx, ry, cz, Math.max(0.1F, rr - 0.45F), rr + 0.25F, 24, fx.coreRgb, 0.72F * alpha);
+        }
+        drawFlatRing(buf, mat, cx, cy + 0.15F, cz, Math.max(0.1F, r * 0.5F), r * 1.9F, 28, fx.colorRgb, 0.68F * alpha);
+    }
+
+    private static void renderVeilCurtain(BufferBuilder buf, Matrix4f mat, ClientVfx fx, float time) {
+        float open = Math.min(1.0F, (fx.age + 1.0F) / 18.0F);
+        float close = Math.min(1.0F, (fx.duration - fx.age) / 20.0F);
+        float alpha = Math.min(open, close);
+        float r = fx.radius;
+        float cx = (float) fx.x, cy = (float) fx.y, cz = (float) fx.z;
+
+        drawSphereShell(buf, mat, cx, cy, cz, r, 18, 8, fx.colorRgb, 0.11F * alpha);
+        drawFlatRing(buf, mat, cx, cy + 0.16F, cz, r - 0.45F, r + 0.15F, 36, fx.coreRgb, 0.62F * alpha);
+        drawFlatRing(buf, mat, cx, cy + r * 0.42F, cz, r * 0.90F - 0.12F, r * 0.90F + 0.08F, 28, fx.coreRgb, 0.30F * alpha);
+        int ribs = 6;
+        for (int i = 0; i < ribs; i++) {
+            float ang = time * 0.005F + i * (float) (Math.PI / ribs);
+            float cosA = (float) Math.cos(ang), sinA = (float) Math.sin(ang);
+            for (int s = 0; s < 10; s++) {
+                float p0 = (float) (s * Math.PI / 10);
+                float p1 = (float) ((s + 1) * Math.PI / 10);
+                drawBeamSegment(buf, mat,
+                        cx + (float) Math.cos(p0) * r * cosA, cy + (float) Math.sin(p0) * r, cz + (float) Math.cos(p0) * r * sinA,
+                        cx + (float) Math.cos(p1) * r * cosA, cy + (float) Math.sin(p1) * r, cz + (float) Math.cos(p1) * r * sinA,
+                        0.06F, fx.coreRgb, 0.28F * alpha);
+            }
         }
     }
 
