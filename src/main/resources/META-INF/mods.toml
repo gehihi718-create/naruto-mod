@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="gojojjk"
+version="5.0.0"
+displayName="JJK: Satoru Gojo v5.0 (Shinjuku Showdown)"
+logoFile="gojo_logo.png"
+authors="Honored One Dev"
+description="""Satoru Gojo Mod v5.0.0: 19 crisp 128x128 HD textures, Anime Cutscenes, Shinjuku 3v1 Showdown (Sukuna + Mahoraga + Agito), Heian Sukuna (20 Fingers), Uraume & Kenjaku, CT Burnout, Basketball Domain, Black Flash Parry, Shibuya Crush, Stagger/Guard Break, Quests, Stats, and Combat Lag Fix v4!"""
+
+[[dependencies.gojojjk]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.gojojjk]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"

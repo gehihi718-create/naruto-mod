@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "gojojjk:item/falling_blossom_crest"
+  }
+}

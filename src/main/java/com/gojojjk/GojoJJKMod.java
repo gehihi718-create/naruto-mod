@@ -1,0 +1,5471 @@
+package com.gojojjk;
+
+/*
+ * ============================================================================
+ * JUJUTSU KAISEN: SATORU GOJO MOD v5.0.0 - SHINJUKU SHOWDOWN EDITION
+ * MINECRAFT FORGE 1.20.1 | JAVA 17 | 19 HD TEXTURES | ANIME CUTSCENES | LAG FIX v4
+ * ============================================================================
+ * NÂNG CẤP ĐỘT PHÁ TRONG PHIÊN BẢN v5.0.0:
+ * 1. 19 VẬT PHẨM HD 128x128 + RƯƠNG CHÚ CỤ ĐẶC CẤP + ATLAS 256x64 SẮC NÉT.
+ * 2. CƠ CHẾ NGUYÊN TÁC: Cháy Thuật Thức (CT Burnout 6s), Lãnh Địa Thu Nhỏ
+ *    (Basketball Domain r=5), Thương Ném Quái (Blue Telekinesis), Đi trên Nước/Dung nham,
+ *    Hitstop 0.8s, Shibuya Hanami Crush, Phản Đòn Hắc Thiểm (Parry 0.3s) & Honored One!
+ * 3. ĐẠI CHIẾN SHINJUKU 3v1 (Sukuna + Mahoraga + Agito), Boss Uraume, Kenjaku,
+ *    Sukuna Heian Era (20 Ngón Tay -> 1000 CE), Thanh Choáng Boss (Stagger/Guard Break)!
+ * 4. HỆ THỐNG NHIỆM VỤ (/gojo quest), THỐNG KÊ (/gojo stats), TẮT CHỚP (/gojo ui flash off),
+ *    Âm thanh nhịp tim Warden Heartbeat & CUTSCENE ANIME LETTERBOX 6 cảnh!
+ * 5. TỐI ƯU LAG FIX v4 CHO CHIẾN ĐẤU KỊCH LIỆT (Zero Light-Engine Stall & Cache Target).
+ * ============================================================================
+ */
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustColorTransitionOptions;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.SmallFireball;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TieredItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.settings.KeyConflictContext;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Queue;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
+
+/**
+ * Lớp điều phối chính của Satoru Gojo Mod v5.0.0 (Shinjuku Showdown Edition).
+ */
+@Mod(GojoJJKMod.MODID)
+public class GojoJJKMod {
+
+    public static final String MODID = "gojojjk";
+    private static final String PROTOCOL_VERSION = "50";
+
+    public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation(MODID, "hud_sync_v50"),
+            () -> PROTOCOL_VERSION,
+            PROTOCOL_VERSION::equals,
+            PROTOCOL_VERSION::equals
+    );
+
+    // Khóa NBT chuẩn
+    private static final String NBT_SKILL_KEY = "gojo_skill_id";
+    private static final String NBT_PLAYER_ROOT = "gojo_jjk_survival_data";
+    private static final String NBT_XP = "cursed_xp";
+    private static final String NBT_GRADE = "sorcerer_grade";
+    private static final String NBT_STARTER_GIVEN = "starter_given";
+    private static final String NBT_CURSE_TYPE = "jjk_curse_type";
+    private static final String NBT_SEALED_ENTITY = "prison_sealed_entity";
+    private static final String NBT_SEALED_NAME = "prison_sealed_name";
+    private static final String NBT_SEALED_CURSE = "prison_sealed_curse";
+    private static final String NBT_SEALED_HP = "prison_sealed_hp";
+    private static final String NBT_FINGERS_EATEN = "sukuna_fingers_eaten";
+    private static final String NBT_STAT_BOSSES = "stat_bosses_killed";
+    private static final String NBT_STAT_BF = "stat_black_flashes";
+    private static final String NBT_STAT_MAX_COMBO = "stat_max_combo";
+    private static final String NBT_STAT_CLASH_WINS = "stat_domain_clashes_won";
+    private static final String NBT_STAT_PARRIES = "stat_parries";
+    private static final String QUEST_DOMAIN_CLASH = "quest_domain_clash";
+    private static final String QUEST_MAHORAGA_PURPLE = "quest_mahoraga_purple";
+    private static final String QUEST_COMBO_HONORED = "quest_combo_honored";
+    private static final String QUEST_SHINJUKU = "quest_shinjuku";
+    private static final String QUEST_HEIAN_KING = "quest_heian_king";
+
+    // Định danh kỹ năng & trang bị Satoru Gojo v5.0
+    private static final String SKILL_LIMITLESS = "limitless_catalyst";
+    private static final String SKILL_INFINITY = "infinity";
+    private static final String SKILL_SIX_EYES = "six_eyes";
+    private static final String SKILL_BLUE = "lapse_blue";
+    private static final String SKILL_RED = "reversal_red";
+    private static final String SKILL_PURPLE = "hollow_purple";
+    private static final String SKILL_BARRAGE = "blue_barrage";
+    private static final String SKILL_SIMPLE_DOMAIN = "simple_domain";
+    private static final String SKILL_RCT = "reverse_cursed_technique";
+    private static final String SKILL_DOMAIN = "unlimited_void";
+    private static final String SKILL_FALLING_BLOSSOM = "falling_blossom";
+    private static final String SKILL_CHANT = "cursed_chant";
+    private static final String SKILL_BINDING_VOW = "binding_vow";
+    private static final String SKILL_PRISON_REALM = "prison_realm";
+    private static final String SKILL_SUKUNA_FINGER = "sukuna_finger";
+    private static final String SKILL_CURSED_CHEST = "special_grade_chest";
+    private static final String ITEM_BLINDFOLD_ID = "gojo_blindfold";
+
+    // Mã phím tắt Client -> Server
+    private static final int KEY_ACTION_INFINITY = 1;
+    private static final int KEY_ACTION_CHANT = 2;
+    private static final int KEY_ACTION_RCT = 3;
+    private static final int KEY_ACTION_CYCLE_LIMITLESS = 4;
+    private static final int KEY_ACTION_BLINK = 5;
+
+    // Hệ sát thương cho cơ chế Bánh Xe Thích Nghi
+    private static final String DMG_TYPE_BLUE = "blue";
+    private static final String DMG_TYPE_RED = "red";
+    private static final String DMG_TYPE_MELEE = "melee";
+    private static final String DMG_TYPE_PURPLE = "purple";
+
+    // Cờ bitmask đồng bộ trạng thái HUD
+    private static final int FLAG_INFINITY = 1;
+    private static final int FLAG_SIX_EYES = 1 << 1;
+    private static final int FLAG_ZONE = 1 << 2;
+    private static final int FLAG_SIMPLE_DOMAIN = 1 << 3;
+    private static final int FLAG_DOMAIN = 1 << 4;
+    private static final int FLAG_HOLDING_SKILL = 1 << 5;
+    private static final int FLAG_HUD_HIDDEN = 1 << 6;
+    private static final int FLAG_FALLING_BLOSSOM = 1 << 7;
+    private static final int FLAG_BINDING_VOW = 1 << 8;
+    private static final int FLAG_UNSEALED_EYES = 1 << 9;
+    private static final int FLAG_DOMAIN_CLASH = 1 << 10;
+    private static final int FLAG_WHEEL_EQUIPPED = 1 << 11;
+    private static final int FLAG_CT_BURNOUT = 1 << 12;
+    private static final int FLAG_HONORED_ONE = 1 << 13;
+    private static final int FLAG_NO_FLASH = 1 << 14;
+    private static final int FLAG_TELEKINESIS = 1 << 15;
+
+    // Mã Cutscene Anime Letterbox (Client 2D - 0% lag)
+    private static final int CUTSCENE_NONE = 0;
+    private static final int CUTSCENE_DOMAIN = 1;
+    private static final int CUTSCENE_PURPLE = 2;
+    private static final int CUTSCENE_HONORED_ONE = 3;
+    private static final int CUTSCENE_SHINJUKU = 4;
+    private static final int CUTSCENE_HEIAN = 5;
+    private static final int CUTSCENE_PARRY = 6;
+
+    // Cờ blockupdate tránh stall Light Engine khi dựng/phá Lãnh Địa
+    private static final int DOMAIN_BLOCK_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    // Mã hiệu ứng chớp màn hình điện ảnh (Client 2D - 0% lag)
+    private static final int FLASH_NONE = 0;
+    private static final int FLASH_BLACK_FLASH = 1;
+    private static final int FLASH_PURPLE = 2;
+    private static final int FLASH_DOMAIN = 3;
+    private static final int FLASH_RCT = 4;
+    private static final int FLASH_INFINITY = 5;
+    private static final int FLASH_RED = 6;
+    private static final int FLASH_BLUE = 7;
+    private static final int FLASH_CHANT = 8;
+    private static final int FLASH_VOW = 9;
+    private static final int FLASH_CLASH = 10;
+
+    // Cấu hình cân bằng
+    private static final int MAX_CE = 600;
+    private static final int PASSIVE_CE_REGEN = 5;
+    private static final int FOCUS_CE_REGEN = 15;
+    private static final float DAMAGE_SCALE = 2.00F;
+    private static final double BASE_BLACK_FLASH_CHANCE = 0.20;
+    private static final double CRIT_BLACK_FLASH_CHANCE = 0.42;
+    private static final int DEFAULT_HUD_POS = 0;
+
+    // 7 Cấp Thức Tỉnh Sinh Tồn
+    private static final int[] GRADE_XP_THRESHOLDS = {0, 0, 50, 130, 240, 400, 650, 1000};
+    private static final String[] CHANT_LINES = {
+            "§b§l[1/3] CỬU CƯƠNG!",
+            "§d§l[2/3] THIÊN QUANG!",
+            "§5§l[3/3] Ô LÝ BIỂU LÝ — CÔNG SUẤT 200% SẴN SÀNG!"
+    };
+
+    // Bảng màu hạt chuyển sắc chuẩn Anime JJK
+    private static final DustColorTransitionOptions PARTICLE_INFINITY =
+            new DustColorTransitionOptions(new Vector3f(0.15F, 0.88F, 1.0F), new Vector3f(0.95F, 0.99F, 1.0F), 1.15F);
+    private static final DustColorTransitionOptions PARTICLE_BLUE =
+            new DustColorTransitionOptions(new Vector3f(0.05F, 0.35F, 1.0F), new Vector3f(0.48F, 0.95F, 1.0F), 1.7F);
+    private static final DustColorTransitionOptions PARTICLE_RED =
+            new DustColorTransitionOptions(new Vector3f(1.0F, 0.08F, 0.14F), new Vector3f(1.0F, 0.62F, 0.18F), 1.7F);
+    private static final DustColorTransitionOptions PARTICLE_PURPLE =
+            new DustColorTransitionOptions(new Vector3f(0.62F, 0.06F, 1.0F), new Vector3f(0.96F, 0.68F, 1.0F), 2.15F);
+    private static final DustColorTransitionOptions PARTICLE_BLACK_FLASH_CORE =
+            new DustColorTransitionOptions(new Vector3f(0.02F, 0.01F, 0.04F), new Vector3f(0.95F, 0.04F, 0.12F), 1.85F);
+    private static final DustParticleOptions PARTICLE_BLACK_FLASH_RED =
+            new DustParticleOptions(new Vector3f(0.98F, 0.05F, 0.12F), 1.5F);
+    private static final DustColorTransitionOptions PARTICLE_RCT =
+            new DustColorTransitionOptions(new Vector3f(0.55F, 1.0F, 0.88F), new Vector3f(1.0F, 1.0F, 1.0F), 1.3F);
+    private static final DustColorTransitionOptions PARTICLE_VOID_WHITE =
+            new DustColorTransitionOptions(new Vector3f(0.88F, 0.96F, 1.0F), new Vector3f(0.35F, 0.65F, 1.0F), 1.45F);
+    private static final DustColorTransitionOptions PARTICLE_SIMPLE_DOMAIN =
+            new DustColorTransitionOptions(new Vector3f(0.25F, 0.78F, 1.0F), new Vector3f(0.95F, 1.0F, 1.0F), 1.2F);
+    private static final DustColorTransitionOptions PARTICLE_SUKUNA =
+            new DustColorTransitionOptions(new Vector3f(0.95F, 0.06F, 0.08F), new Vector3f(0.12F, 0.02F, 0.05F), 1.45F);
+    private static final DustColorTransitionOptions PARTICLE_BLOSSOM =
+            new DustColorTransitionOptions(new Vector3f(1.0F, 0.56F, 0.82F), new Vector3f(0.98F, 0.92F, 1.0F), 1.25F);
+    private static final DustColorTransitionOptions PARTICLE_MAHORAGA_GOLD =
+            new DustColorTransitionOptions(new Vector3f(1.0F, 0.84F, 0.18F), new Vector3f(1.0F, 0.96F, 0.75F), 1.35F);
+    private static final DustColorTransitionOptions PARTICLE_VOW =
+            new DustColorTransitionOptions(new Vector3f(0.88F, 0.05F, 0.25F), new Vector3f(0.32F, 0.02F, 0.18F), 1.5F);
+    private static final DustColorTransitionOptions PARTICLE_FROST =
+            new DustColorTransitionOptions(new Vector3f(0.55F, 0.92F, 1.0F), new Vector3f(0.96F, 0.99F, 1.0F), 1.4F);
+    private static final DustColorTransitionOptions PARTICLE_GRAVITY =
+            new DustColorTransitionOptions(new Vector3f(0.28F, 0.08F, 0.55F), new Vector3f(0.05F, 0.02F, 0.12F), 1.6F);
+    private static final DustColorTransitionOptions PARTICLE_AGITO_HEAL =
+            new DustColorTransitionOptions(new Vector3f(0.35F, 1.0F, 0.45F), new Vector3f(1.0F, 0.95F, 0.48F), 1.35F);
+
+    // ========================================================================
+    // ĐĂNG KÝ 18 VẬT PHẨM THẬT CÓ HÌNH ẢNH 64x64 HD RIÊNG & GIÁP 3D BỊT MẮT
+    // ========================================================================
+
+    private static final ArmorMaterial GOJO_BLINDFOLD_MATERIAL = new ArmorMaterial() {
+        @Override public int getDurabilityForType(ArmorItem.Type type) { return 0; }
+        @Override public int getDefenseForType(ArmorItem.Type type) { return 5; }
+        @Override public int getEnchantmentValue() { return 25; }
+        @Override public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_LEATHER; }
+        @Override public Ingredient getRepairIngredient() { return Ingredient.of(Items.BLACK_WOOL); }
+        @Override public String getName() { return MODID + ":gojo_blindfold"; }
+        @Override public float getToughness() { return 2.5F; }
+        @Override public float getKnockbackResistance() { return 0.15F; }
+    };
+
+    public static final DeferredRegister<Item> ITEMS =
+            DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
+
+    public static final RegistryObject<Item> REG_BLINDFOLD = ITEMS.register("gojo_blindfold",
+            () -> new GojoBlindfoldItem(GOJO_BLINDFOLD_MATERIAL, ArmorItem.Type.HELMET,
+                    new Item.Properties().stacksTo(1).fireResistant()));
+
+    public static final RegistryObject<Item> REG_LIMITLESS_CATALYST = ITEMS.register("limitless_catalyst",
+            () -> new GojoSkillItem(SKILL_LIMITLESS, true,
+                    "§dHợp Nhất 3 Thuật Thức: §9Thương §f• §cHách §f• §5Hư Thức: Tử",
+                    "§7Bấm phím §e[G] §7để xoay chế độ mượt mà trên 1 ô Hotbar!",
+                    "§7Chuột phải: Thi triển chiêu đang chọn | §eShift+Chuột phải§7: Bản Cực Đại!"));
+
+    public static final RegistryObject<Item> REG_INFINITY = ITEMS.register("infinity_orb",
+            () -> new GojoSkillItem(SKILL_INFINITY, true,
+                    "§bThuật Thức Vô Hạn - Bất Khả Xâm Phạm & Phản Đạn",
+                    "§7Chuột phải hoặc phím §e[R]§7: Bật/Tắt kết giới 3D + Bay Lơ Lửng!",
+                    "§7Giữ §eShift§7: Ép nát quái & Đảo ngược đạn x2 sát thương!"));
+
+    public static final RegistryObject<Item> REG_SIX_EYES = ITEMS.register("six_eyes_prism",
+            () -> new GojoSkillItem(SKILL_SIX_EYES, true,
+                    "§3Đôi Mắt Của Kẻ Mạnh Nhất",
+                    "§7Chuột phải hoặc phím §e[X]§7: Tốc biến 26 block (khóa mục tiêu -> Bọc Hậu!).",
+                    "§7Shift + Chuột phải: Radar 42 block + gắn §cĐiểm Yếu (+25% DMG)§7."));
+
+    public static final RegistryObject<Item> REG_BLUE = ITEMS.register("lapse_blue_orb",
+            () -> new GojoSkillItem(SKILL_BLUE, true,
+                    "§9Lực Hút Không Gian & Cộng Hưởng Tử",
+                    "§7Chuột phải: Cầu Xanh hút quái & đạn | Shift: §bThương Cực Đại§7!",
+                    "§d[Combo] Bắn Hách trúng cầu Blue -> Nổ Hư Thức Tử Cộng Hưởng!"));
+
+    public static final RegistryObject<Item> REG_RED = ITEMS.register("reversal_red_orb",
+            () -> new GojoSkillItem(SKILL_RED, true,
+                    "§cLực Đẩy Nổ Bùng Phát & Truy Đuổi",
+                    "§7Chuột phải: Sóng chấn động Đỏ | Shift: §cHách Truy Đuổi§7!",
+                    "§d[Combo] Chạm cầu Blue tự kích nổ Resonance Hollow Purple!"));
+
+    public static final RegistryObject<Item> REG_PURPLE = ITEMS.register("hollow_purple_orb",
+            () -> new GojoSkillItem(SKILL_PURPLE, true,
+                    "§dHợp Nhất Thương (Xanh) & Hách (Đỏ)",
+                    "§7Chuột phải: §5Tử 200% §7xuyên thích nghi Mahoraga!",
+                    "§7Shift + Chuột phải: §dTử Hạt Nhân 360° §7trên không!"));
+
+    public static final RegistryObject<Item> REG_BARRAGE = ITEMS.register("black_flash_gauntlet",
+            () -> new GojoSkillItem(SKILL_BARRAGE, true,
+                    "§cCận Chiến Đỉnh Cao & Chuỗi Hắc Thiểm x4",
+                    "§7Chuột phải: Tốc biến 3 nhịp + kết liễu §4Hắc Thiểm§7!",
+                    "§7Shift + Chuột phải: §bThương Bộc Phá Diện Rộng§7!"));
+
+    public static final RegistryObject<Item> REG_SIMPLE_DOMAIN = ITEMS.register("simple_domain_talisman",
+            () -> new GojoSkillItem(SKILL_SIMPLE_DOMAIN, true,
+                    "§bTân Âm Lưu - Kết Giới Phản Trảm & Chống Lãnh Địa",
+                    "§7Chuột phải: Vòng bùa 8s phản trảm & triệt tiêu Phục Ma Ngự Trù Tử!"));
+
+    public static final RegistryObject<Item> REG_FALLING_BLOSSOM = ITEMS.register("falling_blossom_crest",
+            () -> new GojoSkillItem(SKILL_FALLING_BLOSSOM, true,
+                    "§dBí Thuật Tam Đại Gia Tộc - Phản Đòn Tự Động",
+                    "§7Chuột phải: Phản 100% cận chiến & giảm 65% sát thương Lãnh Địa (10s)!"));
+
+    public static final RegistryObject<Item> REG_RCT = ITEMS.register("rct_elixir",
+            () -> new GojoSkillItem(SKILL_RCT, true,
+                    "§fNăng Lượng Dương - Tái Tạo & Hồi Phục Não Bộ",
+                    "§7Chuột phải hoặc phím §e[C]§7: Hồi 14 máu & thanh tẩy hiệu ứng.",
+                    "§bShift + [C] / Shift + Chuột phải: §fHồi Phục Não Bộ §7(xóa sạch hồi chiêu)!"));
+
+    public static final RegistryObject<Item> REG_CHANT = ITEMS.register("incantation_scroll",
+            () -> new GojoSkillItem(SKILL_CHANT, true,
+                    "§dChú Văn: Cửu Cương • Thiên Quang • Ô Lý Biểu Lý",
+                    "§7Chuột phải hoặc phím §e[V]§7: Tích tầng Niệm Chú (3/3 -> §5200% CÔNG SUẤT§7)!",
+                    "§a[Domain Clash] Niệm chú khi đang Tranh Chấp Lãnh Địa đẩy +18 điểm thắng!"));
+
+    public static final RegistryObject<Item> REG_BINDING_VOW = ITEMS.register("binding_vow_seal",
+            () -> new GojoSkillItem(SKILL_BINDING_VOW, true,
+                    "§cĐánh Đổi Sinh Tử - Đỉnh Cao Chú Thuật",
+                    "§7Chuột phải: 15s nhận thêm 35% sát thương -> §c+80% DMG§7, hồi CE x3 & §450% Hắc Thiểm§7!"));
+
+    public static final RegistryObject<Item> REG_PRISON_REALM = ITEMS.register("prison_realm_cube",
+            () -> new GojoSkillItem(SKILL_PRISON_REALM, true,
+                    "§5Chú Cụ Đặc Cấp - Phong Ấn Tuyệt Đối",
+                    "§7Chuột phải mục tiêu (<10 block): Phong ấn vào khối lập phương!",
+                    "§7Chuột phải lần nữa: Thả ra | §eShift+Chuột phải§7: Nghiền nát (+60 XP)!"));
+
+    public static final RegistryObject<Item> REG_DOMAIN = ITEMS.register("unlimited_void_sigil",
+            () -> new GojoSkillItem(SKILL_DOMAIN, true,
+                    "§5Domain Expansion: Unlimited Void (3 Chế Độ)",
+                    "§7Bấm §e[G] §7khi cầm: §dChuẩn (11b) §f• §b0.2s Shibuya §f• §6Thu Nhỏ (5b siêu bền)§7!",
+                    "§7Chuột phải: Triển khai | §eShift+Chuột phải§7: Lãnh Địa 0.2s (0% lag)!"));
+
+    public static final RegistryObject<Item> REG_INVERTED_SPEAR = ITEMS.register("inverted_spear_of_heaven",
+            () -> new InvertedSpearItem(Tiers.NETHERITE, 4, -2.0F,
+                    new Item.Properties().stacksTo(1).fireResistant()));
+
+    public static final RegistryObject<Item> REG_MAHORAGA_WHEEL = ITEMS.register("mahoraga_wheel",
+            () -> new GojoSkillItem("mahoraga_wheel", true,
+                    "§6Chú Cụ Thích Nghi - Thập Chủng Ảnh Pháp",
+                    "§7Cầm ở §eTay Phụ (Offhand)§7: Tự động xoay Bánh Xe Thích Nghi khi trúng đòn!",
+                    "§aGiảm dần 15% -> 30% -> 45% sát thương cùng hệ trong 30 giây!"));
+
+    public static final RegistryObject<Item> REG_SUKUNA_FINGER = ITEMS.register("sukuna_finger",
+            () -> new GojoSkillItem(SKILL_SUKUNA_FINGER, false,
+                    "§4Chú Vật Đặc Cấp - 1/20 Sức Mạnh Vua Lời Nguyền",
+                    "§7Nuốt: §e+120 XP §f& tăng vĩnh viễn §b+20 Max CE §7(600 -> 1000 CE)!",
+                    "§cĐủ 20/20 Ngón Tay sẽ đánh thức §4§lSukuna Heian Era (4 tay)§c!"));
+
+    public static final RegistryObject<Item> REG_CURSED_CHEST = ITEMS.register("special_grade_chest",
+            () -> new GojoSkillItem(SKILL_CURSED_CHEST, true,
+                    "§6Rương Chú Cụ Đặc Cấp - Phần Thưởng Raid",
+                    "§7Chuột phải để mở nhận ngẫu nhiên §cNgón Tay Sukuna§7, §bChú Cụ Đặc Cấp§7",
+                    "§7hoặc tinh hoa §e+200 XP Chú Thuật§7!"));
+
+    // Tab sáng tạo chứa đủ 19 vật phẩm thật có hình ảnh 128x128 HD
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+
+    public static final RegistryObject<CreativeModeTab> GOJO_TAB = CREATIVE_TABS.register("gojo_tab",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.gojojjk.gojo_tab"))
+                    .icon(() -> new ItemStack(REG_PURPLE.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(createGojoBlindfold());
+                        output.accept(createGojoItem(SKILL_LIMITLESS));
+                        output.accept(createGojoItem(SKILL_INFINITY));
+                        output.accept(createGojoItem(SKILL_SIX_EYES));
+                        output.accept(createGojoItem(SKILL_BLUE));
+                        output.accept(createGojoItem(SKILL_RED));
+                        output.accept(createGojoItem(SKILL_PURPLE));
+                        output.accept(createGojoItem(SKILL_BARRAGE));
+                        output.accept(createGojoItem(SKILL_SIMPLE_DOMAIN));
+                        output.accept(createGojoItem(SKILL_FALLING_BLOSSOM));
+                        output.accept(createGojoItem(SKILL_RCT));
+                        output.accept(createGojoItem(SKILL_CHANT));
+                        output.accept(createGojoItem(SKILL_BINDING_VOW));
+                        output.accept(createGojoItem(SKILL_PRISON_REALM));
+                        output.accept(createGojoItem(SKILL_DOMAIN));
+                        output.accept(new ItemStack(REG_INVERTED_SPEAR.get()));
+                        output.accept(new ItemStack(REG_MAHORAGA_WHEEL.get()));
+                        output.accept(new ItemStack(REG_SUKUNA_FINGER.get()));
+                        output.accept(new ItemStack(REG_CURSED_CHEST.get()));
+                    })
+                    .build());
+
+    // Trạng thái người chơi (An toàn đa luồng)
+    private static final Map<UUID, Integer> PLAYER_CE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> PLAYER_LIMITLESS_MODE = new ConcurrentHashMap<>(); // 0=Blue, 1=Red, 2=Purple
+    private static final Map<UUID, Integer> PLAYER_DOMAIN_MODE = new ConcurrentHashMap<>(); // 0=Std, 1=0.2s, 2=Basketball
+    private static final Set<UUID> INFINITY_ACTIVE = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> HUD_HIDDEN_PLAYERS = ConcurrentHashMap.newKeySet();
+    private static final Set<UUID> FLASH_DISABLED_PLAYERS = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Integer> PLAYER_HUD_POS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> SIMPLE_DOMAIN_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> FALLING_BLOSSOM_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> BINDING_VOW_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> INFINITY_DISABLED_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> CT_BURNOUT_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> HONORED_ONE_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> GRAVITY_LOCK_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PARRY_WINDOW_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PARRY_COOLDOWN_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> WALL_CRUSH_COOLDOWN = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> RCT_AUTO_REVIVE_COOLDOWN = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> ZONE_UNTIL_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> CHANT_STACKS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> CHANT_EXPIRE_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> BLACK_FLASH_CHAIN = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> BLACK_FLASH_CHAIN_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> VULNERABLE_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<String, Long>> SKILL_COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<String, Integer>> SKILL_COOLDOWN_TOTALS = new ConcurrentHashMap<>();
+    private static final Map<UUID, TelekinesisTask> ACTIVE_TELEKINESIS = new ConcurrentHashMap<>();
+    private static final List<HitstopTask> ACTIVE_HITSTOPS = new CopyOnWriteArrayList<>();
+    private static final Map<UUID, TargetScanCache> CACHED_TARGET_SCAN = new ConcurrentHashMap<>();
+
+    // Hệ thống Style Combo Rank (D -> C -> B -> A -> S -> SS -> HONORED ONE) & Bánh Xe Thích Nghi người chơi
+    private static final Map<UUID, Integer> PLAYER_COMBO_SCORE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PLAYER_COMBO_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<String, Integer>> PLAYER_WHEEL_ADAPT = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PLAYER_WHEEL_EXPIRE = new ConcurrentHashMap<>();
+
+    // Cầu năng lượng, sóng xung kích 3D, chuỗi combo, Lãnh Địa & Tranh Chấp
+    private static final List<EnergyOrb> ACTIVE_ORBS = new CopyOnWriteArrayList<>();
+    private static final List<ShockwaveRing> ACTIVE_SHOCKWAVES = new CopyOnWriteArrayList<>();
+    private static final List<BarrageTask> ACTIVE_BARRAGES = new CopyOnWriteArrayList<>();
+    private static final Map<UUID, DomainInstance> ACTIVE_DOMAINS = new ConcurrentHashMap<>();
+    private static final List<DomainRestoreJob> RESTORING_DOMAINS = new CopyOnWriteArrayList<>();
+    private static final Map<UUID, BossShrineDomain> ACTIVE_BOSS_SHRINES = new ConcurrentHashMap<>();
+
+    // Quản lý Quái Chú Linh, Boss Đặc Cấp & Đột Kích Shibuya
+    private static final Map<UUID, BossTracker> ACTIVE_CURSES = new ConcurrentHashMap<>();
+    private static final Map<UUID, ShibuyaRaid> ACTIVE_RAIDS = new ConcurrentHashMap<>();
+    private static volatile boolean NATURAL_CURSE_SPAWN = true;
+    // Tắt mặc định phá hủy địa hình để an toàn sinh tồn (bật bằng /gojo grief on)
+    private static volatile boolean HOLLOW_PURPLE_GRIEF = false;
+    private static volatile boolean BOSS_DOMAIN_ENABLED = true;
+    private static volatile boolean AUTO_INFINITY_ENABLED = true;
+
+    // Bộ tối ưu Fix Lag Thế Hệ 3
+    private static final LagFixEngine LAG_FIX = new LagFixEngine();
+    private static final Random RANDOM = new Random();
+
+    public GojoJJKMod() {
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        ITEMS.register(modBus);
+        CREATIVE_TABS.register(modBus);
+        NETWORK.registerMessage(0, GojoHudSyncPacket.class,
+                GojoHudSyncPacket::encode, GojoHudSyncPacket::decode, GojoHudSyncPacket::handle);
+        NETWORK.registerMessage(1, GojoKeyActionPacket.class,
+                GojoKeyActionPacket::encode, GojoKeyActionPacket::decode, GojoKeyActionPacket::handle);
+        MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    // ========================================================================
+    // LỚP VẬT PHẨM TÙY CHỈNH (CÓ TOOLTIP, ÁNH PHÁT SÁNG & ĐỒ HỌA PNG THẬT)
+    // ========================================================================
+
+    public static class GojoSkillItem extends Item {
+        final String skillId;
+        private final boolean foil;
+        private final String[] tooltipLines;
+
+        public GojoSkillItem(String skillId, boolean foil, String... tooltipLines) {
+            super(new Item.Properties().stacksTo(
+                    SKILL_SUKUNA_FINGER.equals(skillId) ? 20 : (SKILL_CURSED_CHEST.equals(skillId) ? 16 : 1)
+            ).fireResistant());
+            this.skillId = skillId;
+            this.foil = foil;
+            this.tooltipLines = tooltipLines;
+        }
+
+        @Override
+        public boolean isFoil(ItemStack stack) {
+            return foil || super.isFoil(stack);
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+            for (String line : tooltipLines) {
+                tooltip.add(Component.literal(line));
+            }
+        }
+    }
+
+    public static class GojoBlindfoldItem extends ArmorItem {
+        public GojoBlindfoldItem(ArmorMaterial material, Type type, Properties properties) {
+            super(material, type, properties);
+        }
+
+        @Override
+        public boolean isFoil(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+            tooltip.add(Component.literal("§bTrang bị Đặc Cấp - Lục Nhãn (Six Eyes)"));
+            tooltip.add(Component.literal("§7Đội lên đầu: giảm §a50% Chú Lực tiêu hao§7, hồi CE x2 & Nhìn Đêm."));
+            tooltip.add(Component.literal("§b[v5.0] Máu < 35% tự mở Tháo Bịt Mắt (+25% sát thương Thuật Thức)!"));
+            tooltip.add(Component.literal("§8[Rèn sinh tồn: 4 Len Đen + Shift Chuột phải Bàn Chế Tạo]"));
+        }
+    }
+
+    public static class InvertedSpearItem extends SwordItem {
+        public InvertedSpearItem(Tiers tier, int attackDamage, float attackSpeed, Properties properties) {
+            super(tier, attackDamage, attackSpeed, properties);
+        }
+
+        @Override
+        public boolean isFoil(ItemStack stack) {
+            return true;
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+            tooltip.add(Component.literal("§bChú Cụ Đặc Cấp của Toji Fushiguro"));
+            tooltip.add(Component.literal("§7Đánh trúng Boss: §cPhá giáp phép, cắt hồi chiêu & xuyên Thích Nghi Mahoraga§7!"));
+            tooltip.add(Component.literal("§aGây thêm +10 sát thương chuẩn Chú Lực mỗi nhát chém."));
+        }
+    }
+
+    // ========================================================================
+    // TẠO VẬT PHẨM THẬT GOJO v5.0 (100% TEXTURE PNG 128x128)
+    // ========================================================================
+
+    public static ItemStack createGojoBlindfold() {
+        ItemStack stack = new ItemStack(REG_BLINDFOLD.get());
+        stack.setHoverName(Component.literal("§0§l🕶 §b§lBịt Mắt Satoru Gojo"));
+        CompoundTag tag = stack.getOrCreateTag();
+        tag.putString(NBT_SKILL_KEY, ITEM_BLINDFOLD_ID);
+        tag.putBoolean("Unbreakable", true);
+        stack.enchant(Enchantments.ALL_DAMAGE_PROTECTION, 4);
+        stack.enchant(Enchantments.RESPIRATION, 3);
+        return stack;
+    }
+
+    public static ItemStack createGojoItem(String skillId) {
+        ItemStack stack = switch (skillId) {
+            case SKILL_LIMITLESS -> new ItemStack(REG_LIMITLESS_CATALYST.get());
+            case SKILL_INFINITY -> new ItemStack(REG_INFINITY.get());
+            case SKILL_SIX_EYES -> new ItemStack(REG_SIX_EYES.get());
+            case SKILL_BLUE -> new ItemStack(REG_BLUE.get());
+            case SKILL_RED -> new ItemStack(REG_RED.get());
+            case SKILL_PURPLE -> new ItemStack(REG_PURPLE.get());
+            case SKILL_BARRAGE -> new ItemStack(REG_BARRAGE.get());
+            case SKILL_SIMPLE_DOMAIN -> new ItemStack(REG_SIMPLE_DOMAIN.get());
+            case SKILL_FALLING_BLOSSOM -> new ItemStack(REG_FALLING_BLOSSOM.get());
+            case SKILL_RCT -> new ItemStack(REG_RCT.get());
+            case SKILL_CHANT -> new ItemStack(REG_CHANT.get());
+            case SKILL_BINDING_VOW -> new ItemStack(REG_BINDING_VOW.get());
+            case SKILL_PRISON_REALM -> new ItemStack(REG_PRISON_REALM.get());
+            case SKILL_DOMAIN -> new ItemStack(REG_DOMAIN.get());
+            case SKILL_SUKUNA_FINGER -> new ItemStack(REG_SUKUNA_FINGER.get());
+            case SKILL_CURSED_CHEST -> new ItemStack(REG_CURSED_CHEST.get());
+            default -> ItemStack.EMPTY;
+        };
+        if (!stack.isEmpty()) {
+            stack.getOrCreateTag().putString(NBT_SKILL_KEY, skillId);
+        }
+        return stack;
+    }
+
+    private static String getSkillId(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return "";
+        }
+        Item item = stack.getItem();
+        if (item == REG_BLINDFOLD.get()) return ITEM_BLINDFOLD_ID;
+        if (item instanceof GojoSkillItem gsi) return gsi.skillId;
+        if (stack.hasTag()) {
+            CompoundTag tag = stack.getTag();
+            if (tag != null) return tag.getString(NBT_SKILL_KEY);
+        }
+        return "";
+    }
+
+    private static String getLimitlessModeName(int mode) {
+        return switch (mode % 3) {
+            case 1 -> "§cHách (Red)";
+            case 2 -> "§5Hư Thức: Tử";
+            default -> "§9Thương (Blue)";
+        };
+    }
+
+    private static String getDomainModeName(int mode) {
+        return switch (mode % 3) {
+            case 1 -> "§b0.2s Shibuya";
+            case 2 -> "§6Thu Nhỏ (5b)";
+            default -> "§dChuẩn (11b)";
+        };
+    }
+
+    private static String getSkillShortName(String skillId, int limitlessMode) {
+        return switch (skillId) {
+            case SKILL_LIMITLESS -> "Vô Hạn [" + getLimitlessModeName(limitlessMode) + "§f]";
+            case SKILL_INFINITY -> "Vô Hạ Hạn [R]";
+            case SKILL_SIX_EYES -> "Lục Nhãn [X]";
+            case SKILL_BLUE -> "Thương (Blue)";
+            case SKILL_RED -> "Hách (Red)";
+            case SKILL_PURPLE -> "Hư Thức: Tử";
+            case SKILL_BARRAGE -> "Liên Hoàn Hắc Thiểm";
+            case SKILL_SIMPLE_DOMAIN -> "Giản Dị Lãnh Địa";
+            case SKILL_FALLING_BLOSSOM -> "Lạc Hoa Chi Tình";
+            case SKILL_RCT -> "Phản Chuyển [C]";
+            case SKILL_CHANT -> "Niệm Chú 200% [V]";
+            case SKILL_BINDING_VOW -> "Thệ Ước Sinh Tử";
+            case SKILL_PRISON_REALM -> "Ngục Môn Cương";
+            case SKILL_DOMAIN -> "Vô Lượng Không Xứ";
+            case SKILL_SUKUNA_FINGER -> "Ngón Tay Sukuna";
+            case SKILL_CURSED_CHEST -> "Rương Đặc Cấp";
+            default -> "";
+        };
+    }
+
+    private static boolean isWearingBlindfold(Player player) {
+        return ITEM_BLINDFOLD_ID.equals(getSkillId(player.getItemBySlot(EquipmentSlot.HEAD)));
+    }
+
+    private static boolean isHoldingMahoragaWheel(Player player) {
+        return player.getOffhandItem().is(REG_MAHORAGA_WHEEL.get())
+                || player.getMainHandItem().is(REG_MAHORAGA_WHEEL.get());
+    }
+
+    private static boolean isUnsealedEyes(Player player) {
+        return isWearingBlindfold(player) && player.getHealth() <= player.getMaxHealth() * 0.35F;
+    }
+
+    private static boolean hasSkillInInventory(Player player, String skillId) {
+        for (ItemStack stack : player.getInventory().items) {
+            if (skillId.equals(getSkillId(stack))) {
+                return true;
+            }
+        }
+        return skillId.equals(getSkillId(player.getOffhandItem()));
+    }
+
+    // ========================================================================
+    // QUẢN LÝ CHÚ LỰC, COMBO RANK, NIỆM CHÚ 200%, THỆ ƯỚC & HỒI CHIÊU
+    // ========================================================================
+
+    private static int getFingersEaten(Player player) {
+        return Math.max(0, Math.min(20, getSurvivalData(player).getInt(NBT_FINGERS_EATEN)));
+    }
+
+    private static int getMaxCE(Player player) {
+        return MAX_CE + getFingersEaten(player) * 20;
+    }
+
+    private static int getCE(Player player) {
+        int max = getMaxCE(player);
+        return Math.min(max, PLAYER_CE.computeIfAbsent(player.getUUID(), id -> max));
+    }
+
+    private static void setCE(Player player, int amount) {
+        PLAYER_CE.put(player.getUUID(), Math.max(0, Math.min(getMaxCE(player), amount)));
+    }
+
+    private static void addStat(ServerPlayer player, String key, int delta) {
+        CompoundTag data = getSurvivalData(player);
+        data.putInt(key, data.getInt(key) + delta);
+    }
+
+    private static void completeQuest(ServerPlayer player, String key, String title, int xp, int fingers, int chests) {
+        CompoundTag data = getSurvivalData(player);
+        if (data.getBoolean(key)) {
+            return;
+        }
+        data.putBoolean(key, true);
+        if (xp > 0) addSurvivalMasteryXp(player, xp);
+        if (fingers > 0) {
+            ItemStack f = new ItemStack(REG_SUKUNA_FINGER.get(), fingers);
+            if (!player.getInventory().add(f)) player.drop(f, false);
+        }
+        if (chests > 0) {
+            ItemStack c = new ItemStack(REG_CURSED_CHEST.get(), chests);
+            if (!player.getInventory().add(c)) player.drop(c, false);
+        }
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.2F);
+        player.sendSystemMessage(Component.literal("§6§l✦ HOÀN THÀNH NHIỆM VỤ: §e" + title
+                + " §a(+" + xp + " XP"
+                + (fingers > 0 ? ", +" + fingers + " Ngón Tay" : "")
+                + (chests > 0 ? ", +" + chests + " Rương Đặc Cấp" : "") + ")!"));
+    }
+
+    private static boolean isInCtBurnout(ServerPlayer player) {
+        return CT_BURNOUT_UNTIL.getOrDefault(player.getUUID(), 0L) > player.serverLevel().getGameTime();
+    }
+
+    private static float getCtBurnoutSeconds(ServerPlayer player) {
+        long remain = CT_BURNOUT_UNTIL.getOrDefault(player.getUUID(), 0L) - player.serverLevel().getGameTime();
+        return remain > 0 ? remain / 20.0F : 0.0F;
+    }
+
+    private static boolean blockIfCtBurnout(ServerPlayer player, String skillName) {
+        if (isInCtBurnout(player)) {
+            float sec = getCtBurnoutSeconds(player);
+            player.displayClientMessage(Component.literal(
+                    String.format("§c⚠ CHÁY THUẬT THỨC (%.1fs)! Không thể dùng %s — Bấm §f[Shift+C] §cHồi Não!", sec, skillName)), true);
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7F, 0.85F);
+            return true;
+        }
+        return false;
+    }
+
+    private static void applyCtBurnout(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        long now = player.serverLevel().getGameTime();
+        CT_BURNOUT_UNTIL.put(uuid, now + 120L);
+        if (INFINITY_ACTIVE.remove(uuid) && HONORED_ONE_UNTIL.getOrDefault(uuid, 0L) <= now) {
+            setInfinityFlight(player, false);
+        }
+        player.sendSystemMessage(Component.literal(
+                "§c§l⚠ CHÁY THUẬT THỨC (6s)! §7Toàn bộ Thuật Thức bị khóa — Dùng §eShift + [C] §7(Hồi Phục Não Bộ) để xóa ngay!"));
+        syncHudToClient(player, FLASH_RED, 14);
+    }
+
+    private static void triggerHitstop(ServerLevel level, Vec3 center, UUID attackerId, double radius) {
+        if (ACTIVE_HITSTOPS.size() < 3) {
+            ACTIVE_HITSTOPS.add(new HitstopTask(level, center, attackerId, radius, 16));
+        }
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.35F, 0.45F);
+        level.playSound(null, center.x, center.y, center.z,
+                SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.2F, 0.50F);
+    }
+
+    private static void addComboScore(ServerPlayer player, int pts) {
+        UUID uuid = player.getUUID();
+        long now = player.serverLevel().getGameTime();
+        int prev = (PLAYER_COMBO_UNTIL.getOrDefault(uuid, 0L) > now)
+                ? PLAYER_COMBO_SCORE.getOrDefault(uuid, 0) : 0;
+        int next = Math.min(200, prev + pts);
+        PLAYER_COMBO_SCORE.put(uuid, next);
+        PLAYER_COMBO_UNTIL.put(uuid, now + 130L); // 6.5 giây duy trì combo
+        CompoundTag data = getSurvivalData(player);
+        if (next > data.getInt(NBT_STAT_MAX_COMBO)) {
+            data.putInt(NBT_STAT_MAX_COMBO, next);
+        }
+        if (next >= 160) {
+            completeQuest(player, QUEST_COMBO_HONORED, "Đạt hạng Combo HONORED ONE", 150, 1, 1);
+        }
+    }
+
+    private static int getComboScore(ServerPlayer player) {
+        long now = player.serverLevel().getGameTime();
+        if (PLAYER_COMBO_UNTIL.getOrDefault(player.getUUID(), 0L) < now) {
+            PLAYER_COMBO_SCORE.remove(player.getUUID());
+            return 0;
+        }
+        return PLAYER_COMBO_SCORE.getOrDefault(player.getUUID(), 0);
+    }
+
+    private static String getComboRankLabel(int score) {
+        if (score >= 160) return "§b§l✦ HONORED ONE";
+        if (score >= 120) return "§d§lSS";
+        if (score >= 85) return "§6§lS";
+        if (score >= 55) return "§c§lA";
+        if (score >= 30) return "§e§lB";
+        if (score >= 12) return "§a§lC";
+        if (score > 0) return "§fD";
+        return "";
+    }
+
+    private static int getChantStacks(ServerPlayer player) {
+        long now = player.serverLevel().getGameTime();
+        long exp = CHANT_EXPIRE_TICK.getOrDefault(player.getUUID(), 0L);
+        if (now > exp) {
+            CHANT_STACKS.remove(player.getUUID());
+            return 0;
+        }
+        return CHANT_STACKS.getOrDefault(player.getUUID(), 0);
+    }
+
+    private static float consumeChantMultiplier(ServerPlayer player) {
+        int stacks = getChantStacks(player);
+        if (stacks <= 0) {
+            return 1.0F;
+        }
+        CHANT_STACKS.remove(player.getUUID());
+        CHANT_EXPIRE_TICK.remove(player.getUUID());
+        if (stacks >= 3) {
+            return 1.60F; // 200% Output!
+        }
+        return 1.0F + stacks * 0.18F;
+    }
+
+    private static float getTotalSkillDamageMultiplier(ServerPlayer player, float chantMult) {
+        float mult = DAMAGE_SCALE * chantMult;
+        long now = player.serverLevel().getGameTime();
+        if (BINDING_VOW_UNTIL.getOrDefault(player.getUUID(), 0L) > now) {
+            mult *= 1.80F;
+        }
+        if (isUnsealedEyes(player)) {
+            mult *= 1.25F;
+        }
+        int chain = getBlackFlashChain(player);
+        if (chain >= 4) {
+            mult *= 1.35F;
+        } else if (chain > 0) {
+            mult *= (1.0F + chain * 0.06F);
+        }
+        if (getComboScore(player) >= 85) {
+            mult *= 1.15F; // Thưởng hạng S+
+        }
+        return mult;
+    }
+
+    private static int getBlackFlashChain(ServerPlayer player) {
+        long now = player.serverLevel().getGameTime();
+        if (BLACK_FLASH_CHAIN_UNTIL.getOrDefault(player.getUUID(), 0L) < now) {
+            BLACK_FLASH_CHAIN.remove(player.getUUID());
+            return 0;
+        }
+        return BLACK_FLASH_CHAIN.getOrDefault(player.getUUID(), 0);
+    }
+
+    private static int getEffectiveCost(Player player, int baseCost) {
+        if (player.isCreative()) {
+            return 0;
+        }
+        DomainInstance domain = ACTIVE_DOMAINS.get(player.getUUID());
+        if (domain != null && player.blockPosition().distSqr(domain.center) <= 169) {
+            return 0;
+        }
+        return isWearingBlindfold(player) ? Math.max(1, baseCost / 2) : baseCost;
+    }
+
+    private static boolean consumeCE(ServerPlayer player, int baseCost, String skillName) {
+        int cost = getEffectiveCost(player, baseCost);
+        int current = getCE(player);
+        if (current < cost) {
+            player.displayClientMessage(
+                    Component.literal("§c[!] Không đủ Chú Lực dùng " + skillName + " (Cần " + cost + ", Có " + current + ")"),
+                    true
+            );
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7F, 1.1F);
+            return false;
+        }
+        setCE(player, current - cost);
+        syncHudToClient(player, FLASH_NONE, 0);
+        return true;
+    }
+
+    private static boolean checkCooldown(ServerPlayer player, String skillId, int cooldownTicks) {
+        if (player.isCreative()) {
+            return true;
+        }
+        long now = player.serverLevel().getGameTime();
+        if (HONORED_ONE_UNTIL.getOrDefault(player.getUUID(), 0L) > now) {
+            cooldownTicks = Math.max(4, cooldownTicks / 2);
+        }
+        Map<String, Long> map = SKILL_COOLDOWNS.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>());
+        long readyAt = map.getOrDefault(skillId, 0L);
+        if (now < readyAt) {
+            double sec = (readyAt - now) / 20.0;
+            player.displayClientMessage(Component.literal(String.format("§e⏳ Chiêu đang hồi (còn %.1fs)...", sec)), true);
+            return false;
+        }
+        map.put(skillId, now + cooldownTicks);
+        SKILL_COOLDOWN_TOTALS.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>()).put(skillId, cooldownTicks);
+        return true;
+    }
+
+    private static CompoundTag getSurvivalData(Player player) {
+        CompoundTag persistent = player.getPersistentData();
+        if (!persistent.contains(NBT_PLAYER_ROOT)) {
+            persistent.put(NBT_PLAYER_ROOT, new CompoundTag());
+        }
+        return persistent.getCompound(NBT_PLAYER_ROOT);
+    }
+
+    private static int getSorcererGrade(Player player) {
+        return Math.max(1, getSurvivalData(player).getInt(NBT_GRADE));
+    }
+
+    private static String getGradeTitle(int grade) {
+        return switch (grade) {
+            case 1 -> "Cấp 4";
+            case 2 -> "Cấp 3";
+            case 3 -> "Cấp 2";
+            case 4 -> "Cấp 1";
+            case 5 -> "Bán Đặc Cấp";
+            case 6 -> "ĐẶC CẤP";
+            default -> "HONORED ONE";
+        };
+    }
+
+    private static String getColoredGradeTitle(int grade) {
+        return switch (grade) {
+            case 1 -> "§fCấp 4";
+            case 2 -> "§aCấp 3";
+            case 3 -> "§bCấp 2";
+            case 4 -> "§9Cấp 1";
+            case 5 -> "§dBán Đặc Cấp";
+            case 6 -> "§6§lĐặc Cấp (Satoru Gojo)";
+            default -> "§b§l✦ THIÊN THƯỢNG THIÊN HẠ (HONORED ONE) ✦";
+        };
+    }
+
+    private static void sendTitle(ServerPlayer player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(fadeIn, stay, fadeOut));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+    }
+
+    private static void setInfinityFlight(ServerPlayer player, boolean enabled) {
+        if (!player.isCreative() && !player.isSpectator()) {
+            player.getAbilities().mayfly = enabled;
+            if (!enabled) {
+                player.getAbilities().flying = false;
+            }
+            player.onUpdateAbilities();
+        }
+    }
+
+    /**
+     * Đẩy thanh Tranh Chấp Lãnh Địa khi Gojo tương tác trực tiếp (đánh trúng Sukuna, Niệm Chú, hoặc bị đánh).
+     */
+    private static void pushDomainClash(ServerPlayer player, int delta, String reason) {
+        DomainInstance domain = ACTIVE_DOMAINS.get(player.getUUID());
+        if (domain == null) {
+            return;
+        }
+        BossShrineDomain rival = findRivalShrine(domain);
+        if (rival == null) {
+            return;
+        }
+        // Lãnh Địa Thu Nhỏ (Basketball Domain) giảm 50% lực ép từ Sukuna!
+        int appliedDelta = (delta < 0 && domain.isBasketball) ? Math.min(-1, delta / 2) : delta;
+        domain.clashAdvantage = Math.max(-100, Math.min(100, domain.clashAdvantage + appliedDelta));
+        if (appliedDelta > 0) {
+            player.displayClientMessage(Component.literal("§d⚡ Tranh Chấp Lãnh Địa §a+" + appliedDelta + " §7(" + reason + ")"), true);
+        } else {
+            player.displayClientMessage(Component.literal("§c⚡ Tranh Chấp Lãnh Địa §4" + appliedDelta + " §7(" + reason
+                    + (domain.isBasketball ? " • §6Giảm 50%§7" : "") + ")"), true);
+        }
+        resolveDomainClashOutcome(domain, rival, player);
+        syncHudToClient(player, appliedDelta > 0 ? FLASH_CLASH : FLASH_RED, 8);
+    }
+
+    @Nullable
+    private static BossShrineDomain findRivalShrine(DomainInstance domain) {
+        for (BossShrineDomain shrine : ACTIVE_BOSS_SHRINES.values()) {
+            if (shrine.level == domain.level && shrine.center.distSqr(domain.center) <= 484) {
+                return shrine;
+            }
+        }
+        return null;
+    }
+
+    private static void resolveDomainClashOutcome(DomainInstance domain, BossShrineDomain rival, @Nullable ServerPlayer owner) {
+        if (domain.clashAdvantage >= 100) {
+            ACTIVE_BOSS_SHRINES.remove(rival.bossId);
+            Entity sukuna = domain.level.getEntity(rival.bossId);
+            if (sukuna instanceof LivingEntity le && le.isAlive()) {
+                dealJujutsuDamage(domain.level, le, owner, 55.0F * DAMAGE_SCALE, DMG_TYPE_PURPLE, true);
+                le.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 110, 10, false, false));
+                le.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 110, 4, false, false));
+            }
+            if (owner != null) {
+                addComboScore(owner, 45);
+                addStat(owner, NBT_STAT_CLASH_WINS, 1);
+                completeQuest(owner, QUEST_DOMAIN_CLASH, "Thắng 1 trận Domain Clash", 150, 1, 0);
+                syncHudToClient(owner, FLASH_DOMAIN, 26);
+                sendTitle(owner, "§b§l✦ ÁP ĐẢO LÃNH ĐỊA! ✦", "§dPhục Ma Ngự Trù Tử Đã Sụp Đổ!", 4, 38, 10);
+            }
+        } else if (domain.clashAdvantage <= -100) {
+            closeDomainSmooth(domain.ownerId);
+            if (owner != null) {
+                owner.hurt(domain.level.damageSources().magic(), 12.0F);
+                applyCtBurnout(owner);
+                syncHudToClient(owner, FLASH_RED, 22);
+                sendTitle(owner, "§4§l✖ VỠ LÃNH ĐỊA! ✖", "§cSukuna đã áp đảo Vô Lượng Không Xứ! (Cháy Thuật Thức 6s)", 4, 36, 10);
+            }
+        }
+    }
+
+    private static boolean isSukunaType(CurseType type) {
+        return type == CurseType.SUKUNA || type == CurseType.SUKUNA_HEIAN;
+    }
+
+    private static void addBossStagger(ServerLevel level, LivingEntity target, BossTracker tracker, float amount, @Nullable ServerPlayer attacker) {
+        if (!tracker.type.isBoss) {
+            return;
+        }
+        long now = level.getGameTime();
+        if (tracker.staggeredUntil > now) {
+            return;
+        }
+        tracker.stagger = Math.min(100.0F, tracker.stagger + amount);
+        if (tracker.stagger >= 100.0F) {
+            tracker.stagger = 0.0F;
+            tracker.staggeredUntil = now + 60L; // Choáng 3 giây
+            target.setDeltaMovement(Vec3.ZERO);
+            target.hurtMarked = true;
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 10, false, false));
+            target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 4, false, false));
+            spawnShockwave(level, target.position().add(0, 1.2, 0), PARTICLE_MAHORAGA_GOLD, 0.5, 4.8, 6);
+            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.35F, 0.75F);
+            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.7F, 1.3F);
+            if (attacker != null) {
+                addComboScore(attacker, 20);
+                attacker.sendSystemMessage(Component.literal(
+                        "§e§l✦ PHÁ GIÁP BOSS! §6" + tracker.type.displayName + " §echoáng 3s & nhận §c+50% DMG §e— Niệm Chú [V] xả Tử!"));
+                syncHudToClient(attacker, FLASH_CHANT, 12);
+            }
+        }
+    }
+
+    /**
+     * Gây sát thương Thuật Thức tích hợp Điểm Yếu Lục Nhãn, Bánh Xe Mahoraga, Stagger/Damage Cap, Combo Rank & Domain Clash.
+     */
+    private static void dealJujutsuDamage(ServerLevel level, LivingEntity target, @Nullable ServerPlayer attacker,
+                                          float baseDamage, String damageType, boolean bypassAdaptation) {
+        if (target == null || !target.isAlive()) {
+            return;
+        }
+        float finalDmg = baseDamage;
+        long now = level.getGameTime();
+        if (VULNERABLE_UNTIL.getOrDefault(target.getUUID(), 0L) > now) {
+            finalDmg *= 1.25F;
+        }
+
+        BossTracker tracker = ACTIVE_CURSES.get(target.getUUID());
+        if (tracker != null) {
+            tracker.lastDamageType = damageType;
+            if (tracker.type == CurseType.MAHORAGA && !bypassAdaptation) {
+                int hits = tracker.adaptationHits.getOrDefault(damageType, 0) + 1;
+                tracker.adaptationHits.put(damageType, hits);
+                int levelAdapt = Math.min(3, hits / 3);
+                if (hits % 3 == 0 && levelAdapt <= 3) {
+                    level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                            SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1.4F, 0.72F);
+                    spawnShockwave(level, target.position().add(0, 2.5, 0), PARTICLE_MAHORAGA_GOLD, 0.4, 3.2, 6);
+                    if (attacker != null) {
+                        attacker.sendSystemMessage(Component.literal(
+                                "§6§l⚙ BÁNH XE MAHORAGA ĐÃ XOAY! §eKháng hệ §f" + damageType.toUpperCase()
+                                        + " §elên §c" + Math.min(85, levelAdapt * 30) + "%§e! Kết liễu bằng §5Tử 200% §ehoặc §bThiên Nghịch Mâu§e!"));
+                    }
+                }
+                float resist = Math.min(0.85F, levelAdapt * 0.30F);
+                finalDmg *= (1.0F - resist);
+            }
+            if (tracker.type.isBoss) {
+                boolean staggered = tracker.staggeredUntil > now;
+                if (staggered) {
+                    finalDmg *= 1.50F;
+                }
+                float cap = target.getMaxHealth() * (staggered ? 0.38F : 0.28F);
+                finalDmg = Math.min(finalDmg, cap);
+                float staggerGain = DMG_TYPE_PURPLE.equals(damageType) ? 36.0F
+                        : (DMG_TYPE_RED.equals(damageType) ? 15.0F : 12.0F);
+                addBossStagger(level, target, tracker, staggerGain, attacker);
+            }
+        }
+
+        target.hurt(level.damageSources().magic(), Math.max(1.0F, finalDmg));
+
+        if (attacker != null) {
+            addComboScore(attacker, DMG_TYPE_PURPLE.equals(damageType) ? 20 : 10);
+            if (tracker != null && isSukunaType(tracker.type)) {
+                pushDomainClash(attacker, DMG_TYPE_PURPLE.equals(damageType) ? 22 : 16, "Trúng Thuật Thức");
+            }
+        }
+    }
+
+    /**
+     * Đồng bộ toàn bộ trạng thái Gojo v5.0 lên Client HUD.
+     */
+    private static void syncHudToClient(ServerPlayer player, int flashType, int flashTicks) {
+        syncHudToClient(player, flashType, flashTicks, CUTSCENE_NONE, 0);
+    }
+
+    /**
+     * Đồng bộ toàn bộ trạng thái Gojo v5.0 lên Client HUD.
+     */
+    private static void syncHudToClient(ServerPlayer player, int flashType, int flashTicks,
+                                        int cutsceneType, int cutsceneTicks) {
+        try {
+            UUID uuid = player.getUUID();
+            ServerLevel level = player.serverLevel();
+            long now = level.getGameTime();
+            CompoundTag data = getSurvivalData(player);
+            int grade = Math.max(1, data.getInt(NBT_GRADE));
+            int xp = data.getInt(NBT_XP);
+            int nextXp = (grade < 7) ? GRADE_XP_THRESHOLDS[grade + 1] : 1000;
+            int limitlessMode = PLAYER_LIMITLESS_MODE.getOrDefault(uuid, 0);
+            int domainMode = PLAYER_DOMAIN_MODE.getOrDefault(uuid, 0);
+            int maxCe = getMaxCE(player);
+            int fingers = getFingersEaten(player);
+
+            String heldId = getSkillId(player.getMainHandItem());
+            if (heldId.isEmpty() || ITEM_BLINDFOLD_ID.equals(heldId)) {
+                heldId = getSkillId(player.getOffhandItem());
+            }
+
+            int flags = 0;
+            if (INFINITY_ACTIVE.contains(uuid)) flags |= FLAG_INFINITY;
+            if (isWearingBlindfold(player)) flags |= FLAG_SIX_EYES;
+            if (ZONE_UNTIL_TICK.getOrDefault(uuid, 0L) > now) flags |= FLAG_ZONE;
+            if (SIMPLE_DOMAIN_UNTIL.getOrDefault(uuid, 0L) > now) flags |= FLAG_SIMPLE_DOMAIN;
+            if (ACTIVE_DOMAINS.containsKey(uuid)) flags |= FLAG_DOMAIN;
+            if (!heldId.isEmpty() && !ITEM_BLINDFOLD_ID.equals(heldId)) flags |= FLAG_HOLDING_SKILL;
+            if (HUD_HIDDEN_PLAYERS.contains(uuid)) flags |= FLAG_HUD_HIDDEN;
+            if (FALLING_BLOSSOM_UNTIL.getOrDefault(uuid, 0L) > now) flags |= FLAG_FALLING_BLOSSOM;
+            if (BINDING_VOW_UNTIL.getOrDefault(uuid, 0L) > now) flags |= FLAG_BINDING_VOW;
+            if (isUnsealedEyes(player)) flags |= FLAG_UNSEALED_EYES;
+            if (isHoldingMahoragaWheel(player)) flags |= FLAG_WHEEL_EQUIPPED;
+            if (isInCtBurnout(player)) flags |= FLAG_CT_BURNOUT;
+            if (HONORED_ONE_UNTIL.getOrDefault(uuid, 0L) > now) flags |= FLAG_HONORED_ONE;
+            if (FLASH_DISABLED_PLAYERS.contains(uuid)) flags |= FLAG_NO_FLASH;
+            if (ACTIVE_TELEKINESIS.containsKey(uuid)) flags |= FLAG_TELEKINESIS;
+
+            int clashScore = 0;
+            DomainInstance myDomain = ACTIVE_DOMAINS.get(uuid);
+            if (myDomain != null && findRivalShrine(myDomain) != null) {
+                flags |= FLAG_DOMAIN_CLASH;
+                clashScore = Math.max(-100, Math.min(100, myDomain.clashAdvantage));
+            }
+
+            String cdLookupId = SKILL_LIMITLESS.equals(heldId)
+                    ? switch (limitlessMode % 3) { case 1 -> SKILL_RED; case 2 -> SKILL_PURPLE; default -> SKILL_BLUE; }
+                    : heldId;
+            float cdRatio = 0.0F;
+            float cdSeconds = 0.0F;
+            if (!cdLookupId.isEmpty()) {
+                Map<String, Long> cdMap = SKILL_COOLDOWNS.get(uuid);
+                if (cdMap != null) {
+                    long readyAt = cdMap.getOrDefault(cdLookupId, 0L);
+                    if (readyAt > now) {
+                        int total = Math.max(1, SKILL_COOLDOWN_TOTALS
+                                .getOrDefault(uuid, Map.of()).getOrDefault(cdLookupId, 40));
+                        long remain = readyAt - now;
+                        cdRatio = Math.min(1.0F, remain / (float) total);
+                        cdSeconds = remain / 20.0F;
+                    }
+                }
+            }
+
+            // Dùng cache TargetScanCache để tránh raycast spam mỗi lần đồng bộ HUD
+            String targetName = "";
+            float targetHpRatio = 0.0F;
+            String targetInfo = "";
+            int targetStagger = -2;
+            TargetScanCache cache = CACHED_TARGET_SCAN.get(uuid);
+            if (cache != null && now - cache.updatedTick <= 14L) {
+                targetName = cache.name;
+                targetHpRatio = cache.hpRatio;
+                targetInfo = cache.info;
+                targetStagger = cache.stagger;
+            }
+
+            GojoHudSyncPacket packet = new GojoHudSyncPacket(
+                    getCE(player), maxCe, xp, nextXp, grade, flags,
+                    getSkillShortName(heldId, limitlessMode), cdRatio, cdSeconds,
+                    (float) LAG_FIX.getEstimatedTps(), LAG_FIX.mode.ordinal(),
+                    flashType, flashTicks,
+                    getChantStacks(player), getBlackFlashChain(player),
+                    PLAYER_HUD_POS.getOrDefault(uuid, DEFAULT_HUD_POS),
+                    targetName, targetHpRatio, targetInfo, clashScore,
+                    limitlessMode, getComboScore(player),
+                    getCtBurnoutSeconds(player), domainMode, targetStagger, fingers,
+                    cutsceneType, cutsceneTicks
+            );
+            NETWORK.send(PacketDistributor.PLAYER.with(() -> player), packet);
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi syncHudToClient: " + e.getMessage());
+        }
+    }
+
+    private static void giveIfMissing(ServerPlayer player, ItemStack item, String skillId) {
+        if (ITEM_BLINDFOLD_ID.equals(skillId) && isWearingBlindfold(player)) {
+            return;
+        }
+        if (!hasSkillInInventory(player, skillId)) {
+            if (!player.getInventory().add(item)) {
+                player.drop(item, false);
+            }
+        }
+    }
+
+    // ========================================================================
+    // SỰ KIỆN ĐĂNG NHẬP, HỒI SINH & THỨC TỈNH 7 CẤP (HONORED ONE)
+    // ========================================================================
+
+    @SubscribeEvent
+    public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        try {
+            CompoundTag data = getSurvivalData(player);
+            if (!data.getBoolean(NBT_STARTER_GIVEN)) {
+                data.putBoolean(NBT_STARTER_GIVEN, true);
+                data.putInt(NBT_GRADE, 1);
+                giveIfMissing(player, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
+                giveIfMissing(player, createGojoItem(SKILL_BARRAGE), SKILL_BARRAGE);
+                giveIfMissing(player, createGojoItem(SKILL_INFINITY), SKILL_INFINITY);
+
+                sendTitle(player, "§b§lSATORU GOJO v5.0.0", "§fShinjuku Showdown • 19 HD Textures & Cutscenes", 10, 58, 15);
+                player.sendSystemMessage(Component.literal("§b§l[JJK Gojo v5.0.0] §fChào mừng đến bản §6SHINJUKU SHOWDOWN§f!"));
+                player.sendSystemMessage(Component.literal("§7▸ Phím tắt: §e[R] §fVô Hạ Hạn | §e[V] §fNiệm Chú | §e[C] §fRCT | §e[G] §fĐổi Chế Độ | §e[X] §fTốc Biến!"));
+                player.sendSystemMessage(Component.literal("§7▸ Lệnh: §e/gojo shinjuku §7(3v1) | §e/gojo quest §7| §e/gojo stats §7| §e/gojo ui flash off"));
+            }
+            setCE(player, getMaxCE(player));
+            syncHudToClient(player, FLASH_INFINITY, 14);
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onPlayerLogin: " + e.getMessage());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerClone(PlayerEvent.Clone event) {
+        try {
+            CompoundTag oldData = event.getOriginal().getPersistentData();
+            if (oldData.contains(NBT_PLAYER_ROOT)) {
+                event.getEntity().getPersistentData().put(NBT_PLAYER_ROOT, oldData.getCompound(NBT_PLAYER_ROOT).copy());
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onPlayerClone: " + e.getMessage());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID uuid = event.getEntity().getUUID();
+        if (event.getEntity() instanceof ServerPlayer sp
+                && (INFINITY_ACTIVE.contains(uuid) || HONORED_ONE_UNTIL.getOrDefault(uuid, 0L) > 0L)) {
+            setInfinityFlight(sp, false);
+        }
+        PLAYER_CE.remove(uuid);
+        PLAYER_LIMITLESS_MODE.remove(uuid);
+        PLAYER_DOMAIN_MODE.remove(uuid);
+        INFINITY_ACTIVE.remove(uuid);
+        HUD_HIDDEN_PLAYERS.remove(uuid);
+        FLASH_DISABLED_PLAYERS.remove(uuid);
+        PLAYER_HUD_POS.remove(uuid);
+        SIMPLE_DOMAIN_UNTIL.remove(uuid);
+        FALLING_BLOSSOM_UNTIL.remove(uuid);
+        BINDING_VOW_UNTIL.remove(uuid);
+        INFINITY_DISABLED_UNTIL.remove(uuid);
+        CT_BURNOUT_UNTIL.remove(uuid);
+        HONORED_ONE_UNTIL.remove(uuid);
+        GRAVITY_LOCK_UNTIL.remove(uuid);
+        PARRY_WINDOW_UNTIL.remove(uuid);
+        PARRY_COOLDOWN_UNTIL.remove(uuid);
+        ZONE_UNTIL_TICK.remove(uuid);
+        CHANT_STACKS.remove(uuid);
+        CHANT_EXPIRE_TICK.remove(uuid);
+        BLACK_FLASH_CHAIN.remove(uuid);
+        BLACK_FLASH_CHAIN_UNTIL.remove(uuid);
+        PLAYER_COMBO_SCORE.remove(uuid);
+        PLAYER_COMBO_UNTIL.remove(uuid);
+        PLAYER_WHEEL_ADAPT.remove(uuid);
+        PLAYER_WHEEL_EXPIRE.remove(uuid);
+        SKILL_COOLDOWNS.remove(uuid);
+        SKILL_COOLDOWN_TOTALS.remove(uuid);
+        ACTIVE_TELEKINESIS.remove(uuid);
+        CACHED_TARGET_SCAN.remove(uuid);
+        closeDomainInstant(uuid);
+        ShibuyaRaid raid = ACTIVE_RAIDS.remove(uuid);
+        if (raid != null) {
+            raid.bar.removeAllPlayers();
+        }
+    }
+
+    @SubscribeEvent
+    public void onServerStopping(ServerStoppingEvent event) {
+        for (UUID owner : new ArrayList<>(ACTIVE_DOMAINS.keySet())) {
+            closeDomainInstant(owner);
+        }
+        for (DomainRestoreJob job : RESTORING_DOMAINS) {
+            job.restoreAllNow();
+        }
+        RESTORING_DOMAINS.clear();
+        ACTIVE_BOSS_SHRINES.clear();
+        for (BossTracker tracker : ACTIVE_CURSES.values()) {
+            if (tracker.bossBar != null) {
+                tracker.bossBar.removeAllPlayers();
+            }
+        }
+        for (ShibuyaRaid raid : ACTIVE_RAIDS.values()) {
+            raid.bar.removeAllPlayers();
+        }
+        ACTIVE_RAIDS.clear();
+        ACTIVE_CURSES.clear();
+        ACTIVE_ORBS.clear();
+        ACTIVE_SHOCKWAVES.clear();
+        ACTIVE_BARRAGES.clear();
+        ACTIVE_TELEKINESIS.clear();
+        ACTIVE_HITSTOPS.clear();
+        WALL_CRUSH_COOLDOWN.clear();
+        CACHED_TARGET_SCAN.clear();
+    }
+
+    @SubscribeEvent
+    public void onLivingDeath(LivingDeathEvent event) {
+        try {
+            if (event.getEntity() instanceof ServerPlayer dyingPlayer) {
+                long now = dyingPlayer.serverLevel().getGameTime();
+                long cd = RCT_AUTO_REVIVE_COOLDOWN.getOrDefault(dyingPlayer.getUUID(), 0L);
+                boolean hasRct = hasSkillInInventory(dyingPlayer, SKILL_RCT) || getSorcererGrade(dyingPlayer) >= 3;
+
+                if (hasRct && now >= cd && getCE(dyingPlayer) >= 60) {
+                    event.setCanceled(true);
+                    setCE(dyingPlayer, getCE(dyingPlayer) - 60);
+                    RCT_AUTO_REVIVE_COOLDOWN.put(dyingPlayer.getUUID(), now + 1100L);
+
+                    dyingPlayer.setHealth(Math.max(12.0F, dyingPlayer.getMaxHealth() * 0.78F));
+                    dyingPlayer.removeAllEffects();
+                    dyingPlayer.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 160, 3));
+                    dyingPlayer.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 220, 2));
+                    dyingPlayer.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 110, 2));
+                    dyingPlayer.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 220, 0));
+
+                    // Thức tỉnh "Thiên Thượng Thiên Hạ" (Honored One Awakening) trong 15s!
+                    HONORED_ONE_UNTIL.put(dyingPlayer.getUUID(), now + 300L);
+                    setInfinityFlight(dyingPlayer, true);
+                    dyingPlayer.setDeltaMovement(0, 0.45, 0);
+                    dyingPlayer.hurtMarked = true;
+
+                    ServerLevel level = dyingPlayer.serverLevel();
+                    spawnShockwave(level, dyingPlayer.position().add(0, 1.0, 0), PARTICLE_RCT, 0.8, 5.5, 8);
+                    spawnShockwave(level, dyingPlayer.position().add(0, 1.6, 0), PARTICLE_MAHORAGA_GOLD, 0.4, 4.2, 7);
+                    spawnParticleSafe(level, ParticleTypes.TOTEM_OF_UNDYING, dyingPlayer.getX(), dyingPlayer.getY() + 1.0, dyingPlayer.getZ(), 14, 0.5, 0.8, 0.5, 0.2);
+                    level.playSound(null, dyingPlayer.getX(), dyingPlayer.getY(), dyingPlayer.getZ(),
+                            SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0F, 1.1F);
+
+                    syncHudToClient(dyingPlayer, FLASH_RCT, 24, CUTSCENE_HONORED_ONE, 50);
+                    sendTitle(dyingPlayer, "§6§l✦ HONORED ONE AWAKENING ✦", "§b\"Thiên thượng thiên hạ, duy ngã độc tôn!\" (15s -50% hồi chiêu)", 5, 48, 15);
+                    return;
+                }
+            }
+
+            LivingEntity dead = event.getEntity();
+            ACTIVE_BOSS_SHRINES.remove(dead.getUUID());
+            VULNERABLE_UNTIL.remove(dead.getUUID());
+            WALL_CRUSH_COOLDOWN.remove(dead.getUUID());
+            BossTracker tracker = ACTIVE_CURSES.remove(dead.getUUID());
+            if (tracker != null) {
+                if (tracker.bossBar != null) {
+                    tracker.bossBar.removeAllPlayers();
+                }
+                if (dead.level() instanceof ServerLevel sl) {
+                    spawnShockwave(sl, dead.position().add(0, 1.0, 0), tracker.type.auraParticle, 0.6, 5.0, 8);
+                    spawnParticleSafe(sl, ParticleTypes.FLASH, dead.getX(), dead.getY() + 1.0, dead.getZ(), 1, 0, 0, 0, 0);
+                    dropCurseLoot(sl, dead, tracker.type);
+                }
+                if (event.getSource().getEntity() instanceof ServerPlayer killer) {
+                    addSurvivalMasteryXp(killer, tracker.type.xpReward);
+                    addComboScore(killer, tracker.type.isBoss ? 50 : 18);
+                    if (tracker.type.isBoss) {
+                        addStat(killer, NBT_STAT_BOSSES, 1);
+                        if (tracker.type == CurseType.MAHORAGA && DMG_TYPE_PURPLE.equals(tracker.lastDamageType)) {
+                            completeQuest(killer, QUEST_MAHORAGA_PURPLE, "Hạ Mahoraga bằng Hư Thức Tử", 250, 1, 1);
+                        }
+                        if (tracker.type == CurseType.SUKUNA_HEIAN) {
+                            completeQuest(killer, QUEST_HEIAN_KING, "Đánh bại Sukuna Heian Era", 400, 0, 2);
+                        }
+                        sendTitle(killer, "§6§l✦ THANH TẨY ĐẶC CẤP ✦", "§eĐã tiêu diệt " + tracker.type.displayName + " §a(+" + tracker.type.xpReward + " XP)", 5, 45, 15);
+                    }
+                }
+                return;
+            }
+
+            if (event.getSource().getEntity() instanceof ServerPlayer killer && dead instanceof Monster monster) {
+                int xpGain = monster.getMaxHealth() >= 50.0F ? 45 : 15;
+                addSurvivalMasteryXp(killer, xpGain);
+                addComboScore(killer, 12);
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onLivingDeath: " + e.getMessage());
+        }
+    }
+
+    private static void addSurvivalMasteryXp(ServerPlayer player, int amount) {
+        CompoundTag data = getSurvivalData(player);
+        int newXp = data.getInt(NBT_XP) + amount;
+        int grade = Math.max(1, data.getInt(NBT_GRADE));
+        data.putInt(NBT_XP, newXp);
+
+        int newGrade = grade;
+        if (newXp >= 50 && newGrade < 2) {
+            newGrade = 2;
+            giveIfMissing(player, createGojoBlindfold(), ITEM_BLINDFOLD_ID);
+            announceAwakening(player, newGrade, "§bBịt Mắt Satoru Gojo 3D");
+        }
+        if (newXp >= 130 && newGrade < 3) {
+            newGrade = 3;
+            giveIfMissing(player, createGojoItem(SKILL_SIMPLE_DOMAIN), SKILL_SIMPLE_DOMAIN);
+            announceAwakening(player, newGrade, "§fPhản Chuyển [C] §fvà §bGiản Dị Lãnh Địa");
+        }
+        if (newXp >= 240 && newGrade < 4) {
+            newGrade = 4;
+            giveIfMissing(player, createGojoItem(SKILL_FALLING_BLOSSOM), SKILL_FALLING_BLOSSOM);
+            announceAwakening(player, newGrade, "§cHách (Red) §fvà §dLạc Hoa Chi Tình");
+        }
+        if (newXp >= 400 && newGrade < 5) {
+            newGrade = 5;
+            giveIfMissing(player, createGojoItem(SKILL_BINDING_VOW), SKILL_BINDING_VOW);
+            announceAwakening(player, newGrade, "§5Hư Thức: Tử 200% §fvà §4Thệ Ước Ràng Buộc");
+        }
+        if (newXp >= 650 && newGrade < 6) {
+            newGrade = 6;
+            giveIfMissing(player, createGojoItem(SKILL_DOMAIN), SKILL_DOMAIN);
+            giveIfMissing(player, createGojoItem(SKILL_PRISON_REALM), SKILL_PRISON_REALM);
+            announceAwakening(player, newGrade, "§dVô Lượng Không Xứ §fvà §5Ngục Môn Cương");
+        }
+        if (newXp >= 1000 && newGrade < 7) {
+            newGrade = 7;
+            announceAwakening(player, newGrade, "§bAuto-Infinity Tự Động & Đỉnh Cao Honored One");
+        }
+
+        if (newGrade != grade) {
+            data.putInt(NBT_GRADE, newGrade);
+        }
+        syncHudToClient(player, FLASH_NONE, 0);
+    }
+
+    private static void announceAwakening(ServerPlayer player, int grade, String rewardText) {
+        sendTitle(player, "§6§l✦ THỨC TỈNH CHÚ THUẬT ✦", getColoredGradeTitle(grade) + " §7▸ " + rewardText, 8, 52, 15);
+        player.sendSystemMessage(Component.literal("§6§l✦ THỨC TỈNH! §fCấp bậc: " + getColoredGradeTitle(grade) + " §7| Lĩnh ngộ: " + rewardText));
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.95F, 1.1F);
+        spawnShockwave(player.serverLevel(), player.position().add(0, 1.0, 0), PARTICLE_INFINITY, 0.5, 4.6, 8);
+        syncHudToClient(player, FLASH_INFINITY, 20);
+    }
+
+    // ========================================================================
+    // RÈN SINH TỒN TRÊN BÀN CHẾ TẠO (SHIFT + CHUỘT PHẢI)
+    // ========================================================================
+
+    @SubscribeEvent
+    public void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide() || event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        if (!(event.getEntity() instanceof ServerPlayer player) || !player.isShiftKeyDown()) {
+            return;
+        }
+
+        try {
+            BlockState clicked = event.getLevel().getBlockState(event.getPos());
+            if (!clicked.is(Blocks.CRAFTING_TABLE)) {
+                return;
+            }
+            ItemStack held = player.getMainHandItem();
+            if (held.isEmpty() || !getSkillId(held).isEmpty()) {
+                return;
+            }
+
+            ItemStack forged = ItemStack.EMPTY;
+            int costCount = 0;
+
+            if (held.is(Items.DIAMOND) && held.getCount() >= 2) {
+                forged = createGojoItem(SKILL_INFINITY);
+                costCount = 2;
+            } else if (held.is(Items.NETHER_STAR) && held.getCount() >= 1) {
+                forged = createGojoItem(SKILL_LIMITLESS);
+                costCount = 1;
+            } else if (held.is(Items.ENDER_PEARL) && held.getCount() >= 1) {
+                forged = createGojoItem(SKILL_SIX_EYES);
+                costCount = 1;
+            } else if (held.is(Items.LAPIS_LAZULI) && held.getCount() >= 8) {
+                forged = createGojoItem(SKILL_BLUE);
+                costCount = 8;
+            } else if (held.is(Items.REDSTONE) && held.getCount() >= 8) {
+                forged = createGojoItem(SKILL_RED);
+                costCount = 8;
+            } else if (held.is(Items.AMETHYST_SHARD) && held.getCount() >= 4) {
+                forged = createGojoItem(SKILL_PURPLE);
+                costCount = 4;
+            } else if ((held.is(Items.BLAZE_ROD) || held.is(Items.COPPER_INGOT)) && held.getCount() >= 4) {
+                forged = createGojoItem(SKILL_BARRAGE);
+                costCount = 4;
+            } else if (held.is(Items.GLOWSTONE_DUST) && held.getCount() >= 4) {
+                forged = createGojoItem(SKILL_SIMPLE_DOMAIN);
+                costCount = 4;
+            } else if (held.is(Items.QUARTZ) && held.getCount() >= 4) {
+                forged = createGojoItem(SKILL_FALLING_BLOSSOM);
+                costCount = 4;
+            } else if (held.is(Items.GOLD_INGOT) && held.getCount() >= 4) {
+                forged = createGojoItem(SKILL_RCT);
+                costCount = 4;
+            } else if (held.is(Items.PAPER) && held.getCount() >= 3) {
+                forged = createGojoItem(SKILL_CHANT);
+                costCount = 3;
+            } else if (held.is(Items.SPIDER_EYE) && held.getCount() >= 2) {
+                forged = createGojoItem(SKILL_BINDING_VOW);
+                costCount = 2;
+            } else if (held.is(Items.CRYING_OBSIDIAN) && held.getCount() >= 4) {
+                forged = createGojoItem(SKILL_PRISON_REALM);
+                costCount = 4;
+            } else if (held.is(Items.ENDER_EYE) && held.getCount() >= 2) {
+                forged = createGojoItem(SKILL_DOMAIN);
+                costCount = 2;
+            } else if (held.is(Items.BLACK_WOOL) && held.getCount() >= 4) {
+                forged = createGojoBlindfold();
+                costCount = 4;
+            }
+
+            if (!forged.isEmpty()) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+
+                if (!player.isCreative()) {
+                    held.shrink(costCount);
+                }
+                if (!player.getInventory().add(forged)) {
+                    player.drop(forged, false);
+                }
+
+                ServerLevel level = player.serverLevel();
+                BlockPos pos = event.getPos();
+                spawnParticleSafe(level, PARTICLE_INFINITY, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5, 16, 0.35, 0.35, 0.35, 0.05);
+                level.playSound(null, pos, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0F, 1.2F);
+                player.sendSystemMessage(Component.literal("§b[Rèn Chú Thuật] §aĐã chế tạo thành công: ").append(forged.getHoverName()));
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onRightClickBlock: " + e.getMessage());
+        }
+    }
+
+    // ========================================================================
+    // KÍCH HOẠT THUẬT THỨC (CHUỘT PHẢI HOẶC PHÍM TẮT R / V / C / G / X)
+    // ========================================================================
+
+    private static void handleKeyAction(ServerPlayer player, int action, boolean shift) {
+        try {
+            boolean survival = !player.isCreative();
+            int grade = getSorcererGrade(player);
+            switch (action) {
+                case KEY_ACTION_INFINITY -> {
+                    if (survival && !hasSkillInInventory(player, SKILL_INFINITY) && grade < 6) {
+                        denyKeybind(player, "Vô Hạ Hạn (Cần vật phẩm Vô Hạ Hạn hoặc Cấp 6 Đặc Cấp)");
+                        return;
+                    }
+                    toggleInfinity(player);
+                }
+                case KEY_ACTION_CHANT -> {
+                    if (survival && !hasSkillInInventory(player, SKILL_CHANT) && grade < 4) {
+                        denyKeybind(player, "Niệm Chú 200% (Cần cuộn Niệm Chú hoặc Cấp 4 / Cấp 1 Chú Thuật)");
+                        return;
+                    }
+                    castChantStack(player);
+                }
+                case KEY_ACTION_RCT -> {
+                    if (survival && !hasSkillInInventory(player, SKILL_RCT) && grade < 3) {
+                        denyKeybind(player, "Phản Chuyển RCT (Cần bình RCT hoặc Cấp 3 / Cấp 2 Chú Thuật)");
+                        return;
+                    }
+                    castReverseCursedTechnique(player, shift);
+                }
+                case KEY_ACTION_CYCLE_LIMITLESS -> {
+                    String heldId = getSkillId(player.getMainHandItem());
+                    if (SKILL_DOMAIN.equals(heldId)) {
+                        int nextMode = (PLAYER_DOMAIN_MODE.getOrDefault(player.getUUID(), 0) + 1) % 3;
+                        PLAYER_DOMAIN_MODE.put(player.getUUID(), nextMode);
+                        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 1.0F + nextMode * 0.25F);
+                        player.displayClientMessage(Component.literal("§d[Lãnh Địa] §fChế độ: " + getDomainModeName(nextMode)), true);
+                        syncHudToClient(player, FLASH_DOMAIN, 6);
+                        return;
+                    }
+                    if (survival && !hasSkillInInventory(player, SKILL_LIMITLESS)) {
+                        denyKeybind(player, "Đổi chế độ (Cần Chú Thuật Vô Hạn hoặc cầm Ấn Lãnh Địa)");
+                        return;
+                    }
+                    int cur = PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0);
+                    int next = cur;
+                    for (int step = 1; step <= 3; step++) {
+                        int cand = (cur + step) % 3;
+                        boolean unlocked = !survival
+                                || cand == 0
+                                || (cand == 1 && (grade >= 4 || hasSkillInInventory(player, SKILL_RED)))
+                                || (cand == 2 && (grade >= 5 || hasSkillInInventory(player, SKILL_PURPLE)));
+                        if (unlocked) {
+                            next = cand;
+                            break;
+                        }
+                    }
+                    PLAYER_LIMITLESS_MODE.put(player.getUUID(), next);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 1.15F + next * 0.25F);
+                    player.displayClientMessage(Component.literal("§b[Chú Thuật Vô Hạn] §fĐã chuyển sang: " + getLimitlessModeName(next)), true);
+                    syncHudToClient(player, next == 0 ? FLASH_BLUE : (next == 1 ? FLASH_RED : FLASH_PURPLE), 6);
+                }
+                case KEY_ACTION_BLINK -> {
+                    if (survival && !hasSkillInInventory(player, SKILL_SIX_EYES) && !isWearingBlindfold(player) && grade < 2) {
+                        denyKeybind(player, "Tốc Biến Lục Nhãn (Cần Lục Nhãn, Bịt Mắt hoặc Cấp 2)");
+                        return;
+                    }
+                    useSixEyes(player, shift);
+                }
+                default -> { }
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi handleKeyAction: " + e.getMessage());
+        }
+    }
+
+    private static void denyKeybind(ServerPlayer player, String reason) {
+        player.displayClientMessage(Component.literal("§c[!] Chưa mở khóa: " + reason), true);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.7F, 1.1F);
+    }
+
+    @SubscribeEvent
+    public void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        ItemStack stack = event.getItemStack();
+        String skillId = getSkillId(stack);
+        if (skillId.isEmpty() || ITEM_BLINDFOLD_ID.equals(skillId) || "mahoraga_wheel".equals(skillId)) {
+            return;
+        }
+
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+
+        try {
+            switch (skillId) {
+                case SKILL_LIMITLESS -> {
+                    int mode = PLAYER_LIMITLESS_MODE.getOrDefault(player.getUUID(), 0) % 3;
+                    if (mode == 0) castLapseBlue(player);
+                    else if (mode == 1) castReversalRed(player);
+                    else castHollowPurple(player);
+                }
+                case SKILL_INFINITY -> toggleInfinity(player);
+                case SKILL_SIX_EYES -> useSixEyes(player, player.isShiftKeyDown());
+                case SKILL_BLUE -> castLapseBlue(player);
+                case SKILL_RED -> castReversalRed(player);
+                case SKILL_PURPLE -> castHollowPurple(player);
+                case SKILL_BARRAGE -> castBlueBarrage(player);
+                case SKILL_SIMPLE_DOMAIN -> castSimpleDomain(player);
+                case SKILL_FALLING_BLOSSOM -> castFallingBlossom(player);
+                case SKILL_RCT -> castReverseCursedTechnique(player, player.isShiftKeyDown());
+                case SKILL_CHANT -> castChantStack(player);
+                case SKILL_BINDING_VOW -> castBindingVow(player);
+                case SKILL_PRISON_REALM -> castPrisonRealm(player, stack);
+                case SKILL_DOMAIN -> castUnlimitedVoid(player);
+                case SKILL_SUKUNA_FINGER -> consumeSukunaFinger(player, stack);
+                case SKILL_CURSED_CHEST -> openCursedChest(player, stack);
+                default -> { }
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi khi thi triển " + skillId + ": " + e.getMessage());
+        }
+    }
+
+    private static void openCursedChest(ServerPlayer player, ItemStack stack) {
+        ServerLevel level = player.serverLevel();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+        }
+        int fingers = 1 + RANDOM.nextInt(2);
+        ItemStack fingerStack = new ItemStack(REG_SUKUNA_FINGER.get(), fingers);
+        if (!player.getInventory().add(fingerStack)) player.drop(fingerStack, false);
+
+        int roll = RANDOM.nextInt(5);
+        String rewardLabel;
+        switch (roll) {
+            case 0 -> {
+                giveIfMissing(player, new ItemStack(REG_INVERTED_SPEAR.get()), "inverted_spear_of_heaven");
+                rewardLabel = "§bThiên Nghịch Mâu";
+            }
+            case 1 -> {
+                giveIfMissing(player, new ItemStack(REG_MAHORAGA_WHEEL.get()), "mahoraga_wheel");
+                rewardLabel = "§6Bánh Xe Thích Nghi Mahoraga";
+            }
+            case 2 -> {
+                giveIfMissing(player, createGojoItem(SKILL_PRISON_REALM), SKILL_PRISON_REALM);
+                rewardLabel = "§5Ngục Môn Cương";
+            }
+            case 3 -> {
+                ItemStack gap = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1);
+                if (!player.getInventory().add(gap)) player.drop(gap, false);
+                rewardLabel = "§eTáo Vàng Phù Phép";
+            }
+            default -> {
+                addSurvivalMasteryXp(player, 200);
+                rewardLabel = "§aTinh Hoa +200 XP Chú Thuật";
+            }
+        }
+        spawnShockwave(level, player.position().add(0, 1.0, 0), PARTICLE_MAHORAGA_GOLD, 0.5, 4.5, 6);
+        spawnShockwave(level, player.position().add(0, 1.3, 0), PARTICLE_PURPLE, 0.3, 3.6, 5);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.1F, 1.15F);
+        syncHudToClient(player, FLASH_PURPLE, 14);
+        player.sendSystemMessage(Component.literal("§6§l[Rương Đặc Cấp] §fNhận §c" + fingers + "x Ngón Tay Sukuna §fvà " + rewardLabel + "§f!"));
+    }
+
+    private static void consumeSukunaFinger(ServerPlayer player, ItemStack stack) {
+        ServerLevel level = player.serverLevel();
+        if (!player.isCreative()) {
+            stack.shrink(1);
+        }
+        CompoundTag data = getSurvivalData(player);
+        int prev = Math.max(0, Math.min(20, data.getInt(NBT_FINGERS_EATEN)));
+        int next = Math.min(20, prev + 1);
+        data.putInt(NBT_FINGERS_EATEN, next);
+        int maxCe = getMaxCE(player);
+        setCE(player, maxCe);
+        addSurvivalMasteryXp(player, 120);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 240, 2));
+        spawnShockwave(level, player.position().add(0, 1.0, 0), PARTICLE_SUKUNA, 0.6, 5.2, 7);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WITHER_AMBIENT, SoundSource.PLAYERS, 1.0F, 0.75F);
+        player.sendSystemMessage(Component.literal(String.format(
+                "§4§l[Ngón Tay Sukuna %d/20] §f+120 XP & Max CE tăng vĩnh viễn lên §b%d CE§f!", next, maxCe)));
+
+        if (prev < 20 && next == 20) {
+            spawnCurse(level, player, CurseType.SUKUNA_HEIAN, true);
+            syncHudToClient(player, FLASH_VOW, 26, CUTSCENE_HEIAN, 68);
+            sendTitle(player, "§4§l☠ 20/20 NGÓN TAY: HEIAN ERA ☠", "§cRyomen Sukuna (4 Tay) Đã Giáng Lâm!", 5, 62, 16);
+        } else {
+            syncHudToClient(player, FLASH_VOW, 18);
+            if (RANDOM.nextDouble() < 0.25) {
+                spawnCurse(level, player, CurseType.SUKUNA, true);
+                player.sendSystemMessage(Component.literal("§4§l⚠ VUA LỜI NGUYỀN RYOMEN SUKUNA ĐÃ ĐÁNH THỨC!"));
+            }
+        }
+    }
+
+    private static void toggleInfinity(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Vô Hạ Hạn")) {
+            return;
+        }
+        long now = player.serverLevel().getGameTime();
+        if (INFINITY_DISABLED_UNTIL.getOrDefault(player.getUUID(), 0L) > now) {
+            player.displayClientMessage(Component.literal("§c[Vô Hạ Hạn] Kết giới đang bị Thiên Nghịch Mâu phong ấn tạm thời!"), true);
+            return;
+        }
+        if (!checkCooldown(player, SKILL_INFINITY, 14)) {
+            return;
+        }
+        UUID uuid = player.getUUID();
+        if (INFINITY_ACTIVE.contains(uuid)) {
+            INFINITY_ACTIVE.remove(uuid);
+            setInfinityFlight(player, false);
+            player.sendSystemMessage(Component.literal("§7[Vô Hạ Hạn] Đã tắt kết giới không gian."));
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.7F, 1.4F);
+            syncHudToClient(player, FLASH_NONE, 0);
+        } else {
+            if (!consumeCE(player, 10, "Vô Hạ Hạn")) {
+                return;
+            }
+            INFINITY_ACTIVE.add(uuid);
+            setInfinityFlight(player, true);
+            sendTitle(player, "§b§l✦ VÔ HẠ HẠN ✦", "§fBất Khả Xâm Phạm • Shift Ép Nát & Phản Đạn x2", 4, 34, 10);
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.85F, 1.6F);
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.4F);
+            spawnShockwave(player.serverLevel(), player.position().add(0, 1.0, 0), PARTICLE_INFINITY, 0.6, 4.2, 7);
+            syncHudToClient(player, FLASH_INFINITY, 16);
+        }
+    }
+
+    private static void useSixEyes(ServerPlayer player, boolean shift) {
+        if (blockIfCtBurnout(player, "Lục Nhãn")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (shift) {
+            if (!checkCooldown(player, SKILL_SIX_EYES, 50) || !consumeCE(player, 15, "Quét Lục Nhãn")) {
+                return;
+            }
+            AABB area = player.getBoundingBox().inflate(42.0);
+            List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive());
+            long vulnUntil = level.getGameTime() + 160L;
+            for (LivingEntity mob : mobs) {
+                mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, 180, 0, false, false));
+                VULNERABLE_UNTIL.put(mob.getUUID(), vulnUntil);
+            }
+            spawnShockwave(level, player.position().add(0, 1.0, 0), PARTICLE_INFINITY, 1.0, 11.0, 10);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1F, 1.45F);
+            player.sendSystemMessage(Component.literal("§3👁 Lục Nhãn phát hiện & gắn ấn Điểm Yếu (+25% DMG) lên §b" + mobs.size() + " §3mục tiêu!"));
+            syncHudToClient(player, FLASH_INFINITY, 12);
+            return;
+        }
+
+        if (!checkCooldown(player, SKILL_SIX_EYES, 26) || !consumeCE(player, 18, "Tốc Biến")) {
+            return;
+        }
+        LivingEntity lockTarget = findTargetInSight(level, player, 26.0);
+        Vec3 dest;
+        if (lockTarget != null) {
+            Vec3 behind = lockTarget.position().subtract(lockTarget.getLookAngle().normalize().scale(2.1));
+            dest = new Vec3(behind.x, lockTarget.getY() + 0.1, behind.z);
+        } else {
+            Vec3 start = player.getEyePosition();
+            Vec3 look = player.getLookAngle().normalize();
+            Vec3 end = start.add(look.scale(26.0));
+            BlockHitResult hit = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+            dest = (hit.getType() == HitResult.Type.BLOCK)
+                    ? hit.getLocation().subtract(look.scale(1.1))
+                    : end;
+        }
+
+        drawParticleBeam(level, PARTICLE_INFINITY, player.position().add(0, 1.0, 0), dest.add(0, 1.0, 0), 10);
+        player.teleportTo(dest.x, dest.y, dest.z);
+        player.fallDistance = 0.0F;
+        spawnShockwave(level, dest.add(0, 0.8, 0), PARTICLE_INFINITY, 0.4, 2.5, 5);
+        level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, 1.6F);
+        syncHudToClient(player, FLASH_INFINITY, 8);
+    }
+
+    private static void castLapseBlue(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Thương (Blue)")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        UUID uuid = player.getUUID();
+        boolean isMax = player.isShiftKeyDown();
+
+        // Nếu đang giữ quái bằng Thương Telekinesis -> ném ngay!
+        TelekinesisTask activeTk = ACTIVE_TELEKINESIS.get(uuid);
+        if (activeTk != null && !activeTk.thrown) {
+            throwTelekinesisTarget(player, activeTk);
+            return;
+        }
+
+        // Bấm thường nhìn thẳng quái (<12 block) -> Giữ lơ lửng 2s rồi quăng (Blue Telekinesis)!
+        if (!isMax) {
+            LivingEntity grab = findTargetInSight(level, player, 12.0);
+            if (grab != null && !(grab instanceof Player)) {
+                if (!checkCooldown(player, SKILL_BLUE, 72) || !consumeCE(player, 32, "Thương: Ném Quái")) {
+                    return;
+                }
+                float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+                ACTIVE_TELEKINESIS.put(uuid, new TelekinesisTask(level, uuid, grab.getUUID(), dmgMult));
+                level.playSound(null, grab.getX(), grab.getY(), grab.getZ(),
+                        SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.55F);
+                syncHudToClient(player, FLASH_BLUE, 8);
+                player.displayClientMessage(Component.literal("§9§l🌀 BLUE TELEKINESIS! §fĐang giữ mục tiêu (Chuột phải lần nữa để quăng ngay!)"), true);
+                return;
+            }
+        }
+
+        int cost = isMax ? 60 : 35;
+        int cd = isMax ? 115 : 72;
+        String name = isMax ? "Thương Cực Đại (Max Blue)" : "Thương (Blue)";
+
+        if (!checkCooldown(player, SKILL_BLUE, cd) || !consumeCE(player, cost, name)) {
+            return;
+        }
+        float chantMult = consumeChantMultiplier(player);
+        float dmgMult = getTotalSkillDamageMultiplier(player, chantMult);
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 spawnPos = player.getEyePosition().add(look.scale(2.2));
+        EnergyOrb.Type orbType = isMax ? EnergyOrb.Type.MAX_BLUE : EnergyOrb.Type.BLUE;
+        if (ACTIVE_ORBS.size() < 5) {
+            ACTIVE_ORBS.add(new EnergyOrb(orbType, level, uuid, spawnPos,
+                    look.scale(isMax ? 0.55 : 0.72), isMax ? 84 : 64, dmgMult, chantMult >= 1.5F));
+        }
+
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.CONDUIT_ACTIVATE, SoundSource.PLAYERS, 1.15F, isMax ? 0.85F : 1.4F);
+        syncHudToClient(player, FLASH_BLUE, isMax ? 16 : 10);
+        if (isMax || chantMult >= 1.5F) {
+            sendTitle(player, "§9§l🌀 THƯƠNG: " + (chantMult >= 1.5F ? "200% CỰC ĐẠI ✦" : "CỰC ĐẠI ✦"),
+                    "§bMaximum Output: Lapse Blue", 4, 28, 8);
+        } else {
+            player.sendSystemMessage(Component.literal("§9§l🌀 THUẬT THỨC THUẬN CHUYỂN: THƯƠNG (BLUE)!"));
+        }
+    }
+
+    private static void throwTelekinesisTarget(@Nullable ServerPlayer player, TelekinesisTask tk) {
+        tk.thrown = true;
+        tk.throwTicks = 0;
+        Entity raw = tk.level.getEntity(tk.targetId);
+        if (raw instanceof LivingEntity target && target.isAlive() && player != null) {
+            Vec3 look = player.getLookAngle().normalize();
+            tk.throwDir = look;
+            target.setNoGravity(false);
+            target.setDeltaMovement(look.x * 2.8, Math.max(0.28, look.y * 2.2 + 0.35), look.z * 2.8);
+            target.hurtMarked = true;
+            tk.level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8F, 1.4F);
+            spawnShockwave(tk.level, target.position().add(0, 1.0, 0), PARTICLE_BLUE, 0.5, 3.2, 5);
+            player.displayClientMessage(Component.literal("§9§l💥 QUĂNG MẠNH!"), true);
+        } else {
+            ACTIVE_TELEKINESIS.remove(tk.ownerId);
+        }
+    }
+
+    private static void castReversalRed(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Hách (Red)")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (player.isShiftKeyDown()) {
+            if (!checkCooldown(player, SKILL_RED, 104) || !consumeCE(player, 55, "Hách Truy Đuổi")) {
+                return;
+            }
+            float chantMult = consumeChantMultiplier(player);
+            float dmgMult = getTotalSkillDamageMultiplier(player, chantMult);
+            Vec3 look = player.getLookAngle().normalize();
+            Vec3 spawnPos = player.getEyePosition().add(look.scale(1.8));
+            if (ACTIVE_ORBS.size() < 5) {
+                ACTIVE_ORBS.add(new EnergyOrb(EnergyOrb.Type.RED_HOMING, level, player.getUUID(),
+                        spawnPos, look.scale(1.22), 54, dmgMult, chantMult >= 1.5F));
+            }
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 1.0F, 1.35F);
+            syncHudToClient(player, FLASH_RED, 12);
+            player.sendSystemMessage(Component.literal("§c§l💥 HÁCH TRUY ĐUỔI! §7(Khóa Boss hoặc cộng hưởng cầu Blue!)"));
+            return;
+        }
+
+        if (!checkCooldown(player, SKILL_RED, 88) || !consumeCE(player, 45, "Hách (Red)")) {
+            return;
+        }
+        float chantMult = consumeChantMultiplier(player);
+        float dmgMult = getTotalSkillDamageMultiplier(player, chantMult);
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+
+        for (EnergyOrb orb : ACTIVE_ORBS) {
+            if (orb.level == level && (orb.type == EnergyOrb.Type.BLUE || orb.type == EnergyOrb.Type.MAX_BLUE)) {
+                Vec3 toOrb = orb.pos.subtract(eye);
+                if (toOrb.length() <= 18.0 && look.dot(toOrb.normalize()) > 0.72) {
+                    triggerResonanceHollowPurple(level, player, orb.pos, dmgMult);
+                    ACTIVE_ORBS.remove(orb);
+                    return;
+                }
+            }
+        }
+
+        double maxDist = chantMult >= 1.5F ? 20.0 : 16.0;
+        for (double d = 1.6; d <= maxDist; d += 1.8) {
+            Vec3 p = eye.add(look.scale(d));
+            spawnParticleSafe(level, PARTICLE_RED, p.x, p.y, p.z, 4, 0.3, 0.3, 0.3, 0.04);
+            if (((int) d) % 5 == 0) {
+                spawnParticleSafe(level, ParticleTypes.SONIC_BOOM, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+            }
+        }
+        spawnParticleSafe(level, ParticleTypes.FLASH, eye.x + look.x * 2.5, eye.y + look.y * 2.5, eye.z + look.z * 2.5, 1, 0, 0, 0, 0);
+        spawnShockwave(level, eye.add(look.scale(4.5)), PARTICLE_RED, 0.8, chantMult >= 1.5F ? 8.2 : 6.2, 8);
+
+        Vec3 center = eye.add(look.scale(8.5));
+        AABB box = new AABB(center.x - 8.0, center.y - 4.5, center.z - 8.0,
+                center.x + 8.0, center.y + 4.5, center.z + 8.0);
+        for (Projectile proj : level.getEntitiesOfClass(Projectile.class, box, p -> p.getOwner() != player)) {
+            proj.discard();
+        }
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive())) {
+            Vec3 toTarget = target.getEyePosition().subtract(eye);
+            if (toTarget.length() <= maxDist + 1.5 && look.dot(toTarget.normalize()) > 0.58) {
+                dealJujutsuDamage(level, target, player, 28.0F * dmgMult, DMG_TYPE_RED, false);
+                target.setDeltaMovement(look.x * 3.2, 1.05, look.z * 3.2);
+                target.hurtMarked = true;
+            }
+        }
+
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.3F, 0.8F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.7F, 1.35F);
+        syncHudToClient(player, FLASH_RED, 16);
+        player.sendSystemMessage(Component.literal("§c§l💥 THUẬT THỨC NGHỊCH CHUYỂN: HÁCH" + (chantMult >= 1.5F ? " 200%!" : " (RED)!")));
+    }
+
+    private static void castHollowPurple(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Hư Thức: Tử")) {
+            return;
+        }
+        boolean isNuke = player.isShiftKeyDown();
+        int cost = isNuke ? 135 : 95;
+        int cd = isNuke ? 260 : 184;
+
+        if (!checkCooldown(player, SKILL_PURPLE, cd) || !consumeCE(player, cost, isNuke ? "Tử Hạt Nhân" : "Hư Thức: Tử")) {
+            return;
+        }
+        float chantMult = consumeChantMultiplier(player);
+        float dmgMult = getTotalSkillDamageMultiplier(player, chantMult);
+        Vec3 look = player.getLookAngle().normalize();
+
+        if (isNuke) {
+            Vec3 skyTarget = player.position().add(look.x * 5.0, 5.5, look.z * 5.0);
+            if (ACTIVE_ORBS.size() < 5) {
+                ACTIVE_ORBS.add(new EnergyOrb(EnergyOrb.Type.PURPLE_NUKE, player.serverLevel(), player.getUUID(),
+                        skyTarget, Vec3.ZERO, 40, dmgMult, chantMult >= 1.5F));
+            }
+            sendTitle(player, "§5§l🟣 HƯ THỨC: TỬ KHÔNG GIỚI HẠN 🟣",
+                    chantMult >= 1.5F ? "§d200% UNLIMITED HOLLOW PURPLE NUKE" : "§dUnlimited Hollow Purple Nuke", 5, 38, 12);
+        } else {
+            Vec3 spawnPos = player.getEyePosition().add(look.scale(2.8));
+            if (ACTIVE_ORBS.size() < 5) {
+                ACTIVE_ORBS.add(new EnergyOrb(EnergyOrb.Type.PURPLE, player.serverLevel(), player.getUUID(),
+                        spawnPos, look.scale(1.32), 56, dmgMult, chantMult >= 1.5F));
+            }
+            sendTitle(player, "§5§l🟣 HƯ THỨC: TỬ " + (chantMult >= 1.5F ? "200% CỰC HẠN 🟣" : "200% 🟣"),
+                    "§9Thương §f+ §cHách §f= §5Hủy Diệt Xuyên Thích Nghi", 4, 30, 10);
+        }
+
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 1.35F, 1.05F);
+        syncHudToClient(player, FLASH_PURPLE, 22, CUTSCENE_PURPLE, 42);
+    }
+
+    private static void castBlueBarrage(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Liên Hoàn Hắc Thiểm")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (player.isShiftKeyDown()) {
+            if (!checkCooldown(player, SKILL_BARRAGE, 114) || !consumeCE(player, 48, "Thương Bộc Phá")) {
+                return;
+            }
+            float chantMult = consumeChantMultiplier(player);
+            float dmgMult = getTotalSkillDamageMultiplier(player, chantMult);
+            double radius = chantMult >= 1.5F ? 9.5 : 7.5;
+            AABB area = player.getBoundingBox().inflate(radius);
+            List<LivingEntity> foes = level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive());
+            spawnShockwave(level, player.position().add(0, 0.3, 0), PARTICLE_BLUE, 0.8, radius, 9);
+            spawnShockwave(level, player.position().add(0, 1.0, 0), PARTICLE_BLACK_FLASH_CORE, 0.5, radius - 1.5, 7);
+            spawnParticleSafe(level, ParticleTypes.FLASH, player.getX(), player.getY() + 1.0, player.getZ(), 1, 0, 0, 0, 0);
+
+            for (LivingEntity foe : foes) {
+                dealJujutsuDamage(level, foe, player, 24.0F * dmgMult, DMG_TYPE_BLUE, false);
+                Vec3 out = foe.position().subtract(player.position());
+                Vec3 dir = out.lengthSqr() > 0.001 ? out.normalize() : new Vec3(0, 1, 0);
+                foe.setDeltaMovement(dir.x * 2.0, 0.95, dir.z * 2.0);
+                foe.hurtMarked = true;
+            }
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 1.15F, 0.75F);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.1F);
+            syncHudToClient(player, FLASH_BLACK_FLASH, 16);
+            sendTitle(player, "§9§l⚡ THƯƠNG BỘC PHÁ ⚡", "§cQuét Sạch " + foes.size() + " Kẻ Địch Xung Quanh!", 3, 24, 8);
+            return;
+        }
+
+        if (!checkCooldown(player, SKILL_BARRAGE, 114) || !consumeCE(player, 45, "Liên Hoàn Hắc Thiểm")) {
+            return;
+        }
+        LivingEntity target = findTargetInSight(level, player, 18.0);
+        if (target == null) {
+            List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class,
+                    player.getBoundingBox().inflate(12.0), e -> e != player && e.isAlive());
+            if (!nearby.isEmpty()) {
+                target = nearby.get(0);
+            }
+        }
+        if (target == null) {
+            player.displayClientMessage(Component.literal("§e[Liên Hoàn Thương] Không tìm thấy kẻ địch trong tầm 18 block!"), true);
+            setCE(player, getCE(player) + getEffectiveCost(player, 45));
+            return;
+        }
+
+        float chantMult = consumeChantMultiplier(player);
+        float dmgMult = getTotalSkillDamageMultiplier(player, chantMult);
+        ACTIVE_BARRAGES.add(new BarrageTask(level, player.getUUID(), target.getUUID(), dmgMult));
+        player.sendSystemMessage(Component.literal("§b⚡ LIÊN HOÀN QUYỀN THƯƠNG! §7(Đang khóa mục tiêu tung §4Hắc Thiểm§7...)"));
+    }
+
+    private static void castSimpleDomain(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_SIMPLE_DOMAIN, 220) || !consumeCE(player, 35, "Giản Dị Lãnh Địa")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        SIMPLE_DOMAIN_UNTIL.put(player.getUUID(), level.getGameTime() + 160L);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 160, 1));
+        spawnShockwave(level, player.position().add(0, 0.2, 0), PARTICLE_SIMPLE_DOMAIN, 0.5, 4.6, 7);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1F, 1.1F);
+        syncHudToClient(player, FLASH_INFINITY, 14);
+        sendTitle(player, "§b§l🛡 GIẢN DỊ LÃNH ĐỊA 🛡", "§fTự Phản Trảm & Triệt Tiêu Phục Ma Ngự Trù Tử", 4, 28, 8);
+    }
+
+    private static void castFallingBlossom(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Lạc Hoa Chi Tình")) {
+            return;
+        }
+        if (!checkCooldown(player, SKILL_FALLING_BLOSSOM, 280) || !consumeCE(player, 40, "Lạc Hoa Chi Tình")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        FALLING_BLOSSOM_UNTIL.put(player.getUUID(), level.getGameTime() + 200L);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 200, 1));
+        spawnShockwave(level, player.position().add(0, 0.9, 0), PARTICLE_BLOSSOM, 0.4, 3.8, 7);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2F, 1.65F);
+        syncHudToClient(player, FLASH_INFINITY, 14);
+        sendTitle(player, "§d§l🌸 LẠC HOA CHI TÌNH 🌸", "§fPhản Đòn 100% Cận Chiến & Giảm 65% Sát Thương Lãnh Địa", 4, 30, 8);
+    }
+
+    private static void castReverseCursedTechnique(ServerPlayer player, boolean shift) {
+        ServerLevel level = player.serverLevel();
+        if (shift) {
+            if (!checkCooldown(player, SKILL_RCT + "_reset", 360) || !consumeCE(player, 45, "Hồi Phục Não Bộ")) {
+                return;
+            }
+            if (player.getHealth() <= 5.0F && !player.isCreative()) {
+                player.displayClientMessage(Component.literal("§c[!] Cần trên 5 máu để thực hiện Hồi Phục Não Bộ!"), true);
+                return;
+            }
+            if (!player.isCreative()) {
+                player.setHealth(Math.max(1.0F, player.getHealth() - 4.0F));
+            }
+            Map<String, Long> map = SKILL_COOLDOWNS.get(player.getUUID());
+            if (map != null) {
+                long resetCd = map.getOrDefault(SKILL_RCT + "_reset", 0L);
+                map.clear();
+                map.put(SKILL_RCT + "_reset", resetCd);
+            }
+            boolean clearedBurnout = CT_BURNOUT_UNTIL.remove(player.getUUID()) != null;
+            spawnShockwave(level, player.position().add(0, 1.4, 0), PARTICLE_RCT, 0.4, 4.5, 8);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.1F, 1.55F);
+            syncHudToClient(player, FLASH_RCT, 20);
+            sendTitle(player, "§f§l✦ HỒI PHỤC NÃO BỘ ✦",
+                    clearedBurnout ? "§bĐã Xóa Cháy Thuật Thức & Hồi Sạch Chiêu!" : "§bĐã Xóa Sạch Hồi Chiêu Toàn Bộ Thuật Thức!",
+                    4, 32, 10);
+            return;
+        }
+
+        if (!checkCooldown(player, SKILL_RCT, 104) || !consumeCE(player, 40, "Phản Chuyển Thuật Thức")) {
+            return;
+        }
+        player.heal(14.0F);
+        player.removeEffect(MobEffects.POISON);
+        player.removeEffect(MobEffects.WITHER);
+        player.removeEffect(MobEffects.BLINDNESS);
+        player.removeEffect(MobEffects.WEAKNESS);
+        player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 90, 2));
+
+        drawHorizontalRing(level, PARTICLE_RCT, player.position().add(0, 0.3, 0), 1.4, 12);
+        spawnParticleSafe(level, ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 10, 0.4, 0.7, 0.4, 0.15);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1.0F, 1.6F);
+        syncHudToClient(player, FLASH_RCT, 16);
+        player.sendSystemMessage(Component.literal("§f§l✨ PHẢN CHUYỂN THUẬT THỨC! §a(+14 Máu & Thanh tẩy hiệu ứng xấu)"));
+    }
+
+    private static void castChantStack(ServerPlayer player) {
+        if (blockIfCtBurnout(player, "Niệm Chú 200%")) {
+            return;
+        }
+        if (!checkCooldown(player, SKILL_CHANT, 24) || !consumeCE(player, 15, "Niệm Chú 200%")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        int current = getChantStacks(player);
+        int next = Math.min(3, current + 1);
+        CHANT_STACKS.put(player.getUUID(), next);
+        CHANT_EXPIRE_TICK.put(player.getUUID(), level.getGameTime() + 400L);
+
+        spawnShockwave(level, player.position().add(0, 0.8, 0), next >= 3 ? PARTICLE_PURPLE : PARTICLE_INFINITY, 0.5, 2.2 + next * 0.9, 6);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                next >= 3 ? SoundEvents.BEACON_ACTIVATE : SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS, 1.1F, 0.9F + next * 0.25F);
+        syncHudToClient(player, FLASH_CHANT, next >= 3 ? 18 : 10);
+
+        // Niệm Chú khi đang Tranh Chấp Lãnh Địa -> đẩy thanh thắng lên +18!
+        pushDomainClash(player, 18, "Niệm Chú");
+
+        String chantText = CHANT_LINES[next - 1];
+        player.sendSystemMessage(Component.literal("§5[Niệm Chú] " + chantText));
+        if (next >= 3) {
+            sendTitle(player, "§5§l✦ CÔNG SUẤT 200% ✦", "§dChiêu Tấn Công Kế Tiếp Được Khuếch Đại Cực Hạn!", 4, 30, 8);
+        }
+    }
+
+    private static void castBindingVow(ServerPlayer player) {
+        if (!checkCooldown(player, SKILL_BINDING_VOW, 560) || !consumeCE(player, 25, "Thệ Ước Ràng Buộc")) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        BINDING_VOW_UNTIL.put(player.getUUID(), level.getGameTime() + 300L);
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 300, 1));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 300, 2));
+
+        spawnShockwave(level, player.position().add(0, 1.0, 0), PARTICLE_VOW, 0.5, 5.2, 8);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.75F, 1.4F);
+        syncHudToClient(player, FLASH_VOW, 20);
+        sendTitle(player, "§4§l🩸 THỆ ƯỚC RÀNG BUỘC 🩸", "§c+80% Sát Thương • Hồi CE x3 • 50% Hắc Thiểm (15s)", 4, 34, 10);
+    }
+
+    private static void castPrisonRealm(ServerPlayer player, ItemStack stack) {
+        ServerLevel level = player.serverLevel();
+        CompoundTag tag = stack.getOrCreateTag();
+
+        if (tag.contains(NBT_SEALED_ENTITY)) {
+            String sealedName = tag.getString(NBT_SEALED_NAME);
+            String sealedCurse = tag.getString(NBT_SEALED_CURSE);
+            String sealedType = tag.getString(NBT_SEALED_ENTITY);
+
+            if (player.isShiftKeyDown()) {
+                tag.remove(NBT_SEALED_ENTITY);
+                tag.remove(NBT_SEALED_NAME);
+                tag.remove(NBT_SEALED_CURSE);
+                tag.remove(NBT_SEALED_HP);
+                stack.setHoverName(Component.literal("§5§l▣ Ngục Môn Cương (Prison Realm)"));
+                addSurvivalMasteryXp(player, 60);
+                player.getInventory().add(new ItemStack(Items.AMETHYST_SHARD, 3));
+                spawnShockwave(level, player.position().add(0, 1.0, 0), PARTICLE_PURPLE, 0.5, 4.5, 8);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.9F, 0.7F);
+                syncHudToClient(player, FLASH_PURPLE, 14);
+                player.sendSystemMessage(Component.literal("§5§l[Ngục Môn Cương] §aĐã thanh tẩy §f" + sealedName + " §avà hấp thụ §e+60 XP§a!"));
+                return;
+            }
+
+            Vec3 look = player.getLookAngle().normalize();
+            Vec3 dropPos = player.position().add(look.x * 4.5, 0.4, look.z * 4.5);
+            if (!sealedCurse.isEmpty()) {
+                CurseType cType = findCurseById(sealedCurse);
+                if (cType != null) {
+                    spawnCurse(level, player, cType, true);
+                }
+            } else {
+                Optional<EntityType<?>> opt = EntityType.byString(sealedType);
+                if (opt.isPresent()) {
+                    Entity created = opt.get().create(level);
+                    if (created != null) {
+                        created.moveTo(dropPos.x, dropPos.y, dropPos.z, player.getYRot() + 180.0F, 0.0F);
+                        if (created instanceof LivingEntity le && tag.getFloat(NBT_SEALED_HP) > 1.0F) {
+                            le.setHealth(Math.min(le.getMaxHealth(), tag.getFloat(NBT_SEALED_HP)));
+                        }
+                        level.addFreshEntity(created);
+                    }
+                }
+            }
+            tag.remove(NBT_SEALED_ENTITY);
+            tag.remove(NBT_SEALED_NAME);
+            tag.remove(NBT_SEALED_CURSE);
+            tag.remove(NBT_SEALED_HP);
+            stack.setHoverName(Component.literal("§5§l▣ Ngục Môn Cương (Prison Realm)"));
+            spawnShockwave(level, dropPos.add(0, 0.8, 0), PARTICLE_PURPLE, 0.5, 3.8, 7);
+            level.playSound(null, dropPos.x, dropPos.y, dropPos.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.8F, 1.4F);
+            player.sendSystemMessage(Component.literal("§5[Ngục Môn Cương] §fĐã giải ấn §d" + sealedName + "§f!"));
+            return;
+        }
+
+        if (!checkCooldown(player, SKILL_PRISON_REALM, 320) || !consumeCE(player, 65, "Ngục Môn Cương")) {
+            return;
+        }
+        LivingEntity target = findTargetInSight(level, player, 10.5);
+        if (target == null || target instanceof Player) {
+            player.displayClientMessage(Component.literal("§e[Ngục Môn Cương] Hãy nhìn thẳng vào Chú Linh hoặc quái trong tầm 10 block!"), true);
+            setCE(player, getCE(player) + getEffectiveCost(player, 65));
+            return;
+        }
+
+        BossTracker bt = ACTIVE_CURSES.get(target.getUUID());
+        if (bt != null && bt.type.isBoss && target.getHealth() > target.getMaxHealth() * 0.60F) {
+            player.displayClientMessage(Component.literal("§c[Ngục Môn Cương] Cần hạ máu Boss xuống dưới 60% mới có thể phong ấn!"), true);
+            setCE(player, getCE(player) + getEffectiveCost(player, 65));
+            return;
+        }
+
+        String name = target.getDisplayName().getString();
+        tag.putString(NBT_SEALED_ENTITY, EntityType.getKey(target.getType()).toString());
+        tag.putString(NBT_SEALED_NAME, name);
+        tag.putFloat(NBT_SEALED_HP, target.getHealth());
+        if (bt != null) {
+            tag.putString(NBT_SEALED_CURSE, bt.type.id);
+            if (bt.bossBar != null) bt.bossBar.removeAllPlayers();
+            ACTIVE_CURSES.remove(target.getUUID());
+            ACTIVE_BOSS_SHRINES.remove(target.getUUID());
+        } else {
+            tag.putString(NBT_SEALED_CURSE, "");
+        }
+        stack.setHoverName(Component.literal("§5§l▣ Ngục Môn Cương §7[" + name + "]"));
+
+        spawnShockwave(level, target.position().add(0, 1.0, 0), PARTICLE_PURPLE, 2.5, 0.3, 8);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.2F, 0.6F);
+        target.discard();
+        syncHudToClient(player, FLASH_PURPLE, 18);
+        sendTitle(player, "§5§l▣ PHONG ẤN HOÀN TẤT ▣", "§dĐã giam giữ " + name + " vào Ngục Môn Cương!", 4, 34, 10);
+    }
+
+    private static void castUnlimitedVoid(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        ServerLevel level = player.serverLevel();
+        int domainMode = PLAYER_DOMAIN_MODE.getOrDefault(uuid, 0) % 3;
+
+        if (ACTIVE_DOMAINS.containsKey(uuid)) {
+            closeDomainSmooth(uuid);
+            applyCtBurnout(player);
+            player.sendSystemMessage(Component.literal("§d[Lãnh Địa] §7Bạn đã thu hồi Vô Lượng Không Xứ (Cháy Thuật Thức 6s)."));
+            syncHudToClient(player, FLASH_NONE, 0);
+            return;
+        }
+        if (blockIfCtBurnout(player, "Vô Lượng Không Xứ")) {
+            return;
+        }
+
+        // Chế độ 1 (hoặc giữ Shift): Lãnh Địa 0.2 Giây Shibuya
+        if (player.isShiftKeyDown() || domainMode == 1) {
+            if (!checkCooldown(player, SKILL_DOMAIN + "_02", 200) || !consumeCE(player, 75, "Lãnh Địa 0.2 Giây")) {
+                return;
+            }
+            AABB area = player.getBoundingBox().inflate(18.0);
+            List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive());
+            float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+            for (LivingEntity victim : victims) {
+                victim.setDeltaMovement(Vec3.ZERO);
+                victim.hurtMarked = true;
+                victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 10, false, false));
+                victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100, 0, false, false));
+                victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 10, false, false));
+                dealJujutsuDamage(level, victim, player, 18.0F * dmgMult, DMG_TYPE_PURPLE, true);
+            }
+            spawnShockwave(level, player.position().add(0, 1.2, 0), PARTICLE_VOID_WHITE, 1.0, 14.0, 8);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.1F, 1.25F);
+            syncHudToClient(player, FLASH_DOMAIN, 20, CUTSCENE_DOMAIN, 44);
+            sendTitle(player, "§b§l🌌 LÃNH ĐỊA 0.2 GIÂY 🌌", "§fĐóng Băng " + victims.size() + " Mục Tiêu Trong 5 Giây (0% Lag)!", 3, 34, 10);
+            return;
+        }
+
+        boolean isBasketball = (domainMode == 2);
+        if (!checkCooldown(player, SKILL_DOMAIN, 480) || !consumeCE(player, 140, isBasketball ? "Lãnh Địa Thu Nhỏ" : "Vô Lượng Không Xứ")) {
+            return;
+        }
+
+        BlockPos center = player.blockPosition();
+        int radius = isBasketball ? 5 : ((LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 9 : 11);
+        Queue<BlockPos> buildQueue = new ArrayDeque<>();
+
+        for (int dy = -2; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    boolean isShell = dist >= radius - 1.15 && dist <= radius + 0.35;
+                    boolean isFloorRim = (dy == -1 && dist <= radius);
+                    if (!isShell && !isFloorRim) {
+                        continue;
+                    }
+                    BlockPos pos = center.offset(dx, dy, dz);
+                    if (pos.getY() <= level.getMinBuildHeight() + 2 || pos.getY() >= level.getMaxBuildHeight() - 2) {
+                        continue;
+                    }
+                    buildQueue.add(pos.immutable());
+                }
+            }
+        }
+
+        long expireTick = level.getGameTime() + (isBasketball ? 280L : 240L);
+        DomainInstance instance = new DomainInstance(level, uuid, center, radius, expireTick, buildQueue, isBasketball);
+        ACTIVE_DOMAINS.put(uuid, instance);
+
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, isBasketball ? 280 : 240, 2));
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, isBasketball ? 280 : 240, 2));
+        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, isBasketball ? 300 : 260, 0, false, false));
+
+        boolean clashing = findRivalShrine(instance) != null;
+
+        spawnShockwave(level, Vec3.atCenterOf(center).add(0, 1.0, 0), PARTICLE_VOID_WHITE, 1.0, Math.max(2.0, radius - 1.0), 8);
+        level.playSound(null, center, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.25F, 0.72F);
+        level.playSound(null, center, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.1F, 0.65F);
+        syncHudToClient(player, clashing ? FLASH_CLASH : FLASH_DOMAIN, 30, CUTSCENE_DOMAIN, 52);
+        if (clashing) {
+            sendTitle(player, isBasketball ? "§6§l◉ LÃNH ĐỊA THU NHỎ ◉" : "§d§l⚡ TRANH CHẤP LÃNH ĐỊA ⚡",
+                    isBasketball ? "§eVòm bán kính 5 block • Giảm 50% lực ép Sukuna!" : "§fĐánh trúng Sukuna hoặc Niệm Chú §e[V] §fđể áp đảo!", 4, 48, 12);
+        } else {
+            sendTitle(player, isBasketball ? "§6§l◉ LÃNH ĐỊA THU NHỎ (r=5) ◉" : "§d§l🌌 LÃNH ĐỊA TRIỂN KHAI 🌌",
+                    isBasketball ? "§eBasketball Domain • Siêu Bền 14s!" : "§fVô Lượng Không Xứ (Unlimited Void)", 6, 48, 15);
+        }
+    }
+
+    private static void closeDomainSmooth(UUID ownerId) {
+        DomainInstance domain = ACTIVE_DOMAINS.remove(ownerId);
+        if (domain == null) {
+            return;
+        }
+        domain.level.playSound(null, domain.center, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.0F, 0.65F);
+        RESTORING_DOMAINS.add(new DomainRestoreJob(domain.level, domain.savedBlocks));
+    }
+
+    private static void closeDomainInstant(UUID ownerId) {
+        DomainInstance domain = ACTIVE_DOMAINS.remove(ownerId);
+        if (domain == null) {
+            return;
+        }
+        try {
+            for (Map.Entry<BlockPos, BlockState> entry : domain.savedBlocks.entrySet()) {
+                domain.level.setBlock(entry.getKey(), entry.getValue(), DOMAIN_BLOCK_FLAGS);
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi khôi phục Lãnh Địa: " + e.getMessage());
+        }
+    }
+
+    private static void triggerResonanceHollowPurple(ServerLevel level, ServerPlayer owner, Vec3 pos, float dmgMult) {
+        spawnParticleSafe(level, ParticleTypes.FLASH, pos.x, pos.y, pos.z, 2, 0.6, 0.6, 0.6, 0);
+        spawnParticleSafe(level, ParticleTypes.SONIC_BOOM, pos.x, pos.y, pos.z, 2, 1.5, 1.5, 1.5, 0);
+        spawnShockwave(level, pos, PARTICLE_PURPLE, 0.8, 12.0, 9);
+        spawnShockwave(level, pos.add(0, 0.8, 0), PARTICLE_BLUE, 0.5, 8.5, 7);
+        spawnShockwave(level, pos.add(0, -0.5, 0), PARTICLE_RED, 0.5, 8.5, 7);
+        level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.0F, 0.65F);
+        level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.0F, 0.6F);
+        triggerHitstop(level, pos, owner != null ? owner.getUUID() : new UUID(0, 0), 16.0);
+
+        AABB blast = new AABB(pos.x - 13.0, pos.y - 9.0, pos.z - 13.0, pos.x + 13.0, pos.y + 9.0, pos.z + 13.0);
+        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, blast, e -> e != owner && e.isAlive())) {
+            dealJujutsuDamage(level, victim, owner, 85.0F * dmgMult, DMG_TYPE_PURPLE, true);
+            Vec3 push = victim.position().subtract(pos);
+            Vec3 dir = push.lengthSqr() > 0.001 ? push.normalize() : new Vec3(0, 1, 0);
+            victim.setDeltaMovement(dir.x * 2.9, 1.25, dir.z * 2.9);
+            victim.hurtMarked = true;
+        }
+        if (HOLLOW_PURPLE_GRIEF) {
+            carveHollowTunnel(level, BlockPos.containing(pos), 3);
+        }
+        if (owner != null) {
+            addComboScore(owner, 35);
+            syncHudToClient(owner, FLASH_PURPLE, 26, CUTSCENE_PURPLE, 48);
+            sendTitle(owner, "§5§l🟣 HƯ THỨC: TỬ CỘNG HƯỞNG 🟣", "§9Thương §f× §cHách §f= §dVụ Nổ Shinjuku!", 4, 34, 10);
+        }
+    }
+
+    // ========================================================================
+    // VÔ HẠ HẠN, LẠC HOA, BÁNH XE MAHORAGA NGƯỜI CHƠI, THIÊN NGHỊCH MÂU & HẮC THIỂM
+    // ========================================================================
+
+    @SubscribeEvent
+    public void onAttackEntity(AttackEntityEvent event) {
+        if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
+            PARRY_WINDOW_UNTIL.put(sp.getUUID(), sp.serverLevel().getGameTime() + 6L);
+        }
+    }
+
+    @SubscribeEvent
+    public void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
+            PARRY_WINDOW_UNTIL.put(sp.getUUID(), sp.serverLevel().getGameTime() + 6L);
+        }
+    }
+
+    @SubscribeEvent
+    public void onLivingAttack(LivingAttackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        try {
+            ServerLevel level = player.serverLevel();
+            long now = level.getGameTime();
+            UUID uuid = player.getUUID();
+            String msgId = event.getSource().getMsgId();
+            if ("outOfWorld".equals(msgId) || "genericKill".equals(msgId)) {
+                return;
+            }
+
+            Entity attacker = event.getSource().getEntity();
+            Entity direct = event.getSource().getDirectEntity();
+
+            // Phản Đòn Hắc Thiểm (Black Flash Parry - khung 0.3s / 6 tick trước khi trúng đòn!)
+            if (attacker instanceof LivingEntity foe && foe != player
+                    && PARRY_WINDOW_UNTIL.getOrDefault(uuid, 0L) >= now
+                    && PARRY_COOLDOWN_UNTIL.getOrDefault(uuid, 0L) <= now) {
+                event.setCanceled(true);
+                PARRY_WINDOW_UNTIL.remove(uuid);
+                PARRY_COOLDOWN_UNTIL.put(uuid, now + 22L);
+                addStat(player, NBT_STAT_PARRIES, 1);
+                dealJujutsuDamage(level, foe, player, 24.0F * DAMAGE_SCALE, DMG_TYPE_MELEE, false);
+                BossTracker bt = ACTIVE_CURSES.get(foe.getUUID());
+                if (bt != null) {
+                    addBossStagger(level, foe, bt, 35.0F, player);
+                }
+                triggerBlackFlashVisuals(player, foe);
+                triggerHitstop(level, foe.position().add(0, 1.0, 0), uuid, 12.0);
+                syncHudToClient(player, FLASH_BLACK_FLASH, 20, CUTSCENE_PARRY, 32);
+                sendTitle(player, "§4§l⚡ PHẢN ĐÒN HẮC THIỂM ⚡", "§cBlack Flash Parry! • Ngưng Đọng 0.8s", 2, 28, 8);
+                return;
+            }
+
+            boolean isTojiBypass = false;
+            if (attacker != null) {
+                BossTracker bt = ACTIVE_CURSES.get(attacker.getUUID());
+                if (bt != null && bt.type == CurseType.TOJI) {
+                    isTojiBypass = true;
+                }
+            }
+
+            if (FALLING_BLOSSOM_UNTIL.getOrDefault(uuid, 0L) > now && attacker instanceof LivingEntity foe && foe != player) {
+                float reflectDmg = Math.max(8.0F, event.getAmount() * 1.15F) * DAMAGE_SCALE;
+                dealJujutsuDamage(level, foe, player, reflectDmg, DMG_TYPE_MELEE, false);
+                Vec3 push = foe.position().subtract(player.position());
+                Vec3 dir = push.lengthSqr() > 0.001 ? push.normalize() : new Vec3(0, 1, 0);
+                foe.setDeltaMovement(dir.x * 1.5, 0.55, dir.z * 1.5);
+                foe.hurtMarked = true;
+                spawnParticleSafe(level, PARTICLE_BLOSSOM, foe.getX(), foe.getY() + 1.0, foe.getZ(), 6, 0.4, 0.5, 0.4, 0.04);
+                level.playSound(null, foe.getX(), foe.getY(), foe.getZ(),
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, 1.55F);
+            }
+
+            boolean hasInfinity = INFINITY_ACTIVE.contains(uuid);
+            if (!hasInfinity && AUTO_INFINITY_ENABLED && getSorcererGrade(player) >= 6
+                    && INFINITY_DISABLED_UNTIL.getOrDefault(uuid, 0L) <= now
+                    && event.getAmount() >= 5.0F && getCE(player) >= 12) {
+                hasInfinity = true;
+            }
+
+            if (hasInfinity) {
+                if (isTojiBypass) {
+                    INFINITY_ACTIVE.remove(uuid);
+                    setInfinityFlight(player, false);
+                    INFINITY_DISABLED_UNTIL.put(uuid, now + 45L);
+                    player.displayClientMessage(Component.literal("§c§l[!] THIÊN NGHỊCH MÂU của Toji đã XUYÊN THỦNG Vô Hạ Hạn (2.2s)!"), true);
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.2F, 0.85F);
+                    return;
+                }
+                int blockCost = getEffectiveCost(player, 4);
+                if (getCE(player) >= blockCost) {
+                    event.setCanceled(true);
+                    setCE(player, getCE(player) - blockCost);
+
+                    if (direct != null && direct != player) {
+                        Vec3 push = direct.position().subtract(player.position());
+                        Vec3 dir = push.lengthSqr() > 0.001 ? push.normalize() : new Vec3(0, 1, 0);
+                        direct.setDeltaMovement(dir.x * 1.2, 0.35, dir.z * 1.2);
+                        direct.hurtMarked = true;
+                    }
+                    spawnParticleSafe(level, PARTICLE_INFINITY,
+                            player.getX(), player.getY() + 1.0, player.getZ(), 5, 0.45, 0.6, 0.45, 0.02);
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onLivingAttack: " + e.getMessage());
+        }
+    }
+
+    @SubscribeEvent
+    public void onLivingHurt(LivingHurtEvent event) {
+        try {
+            // Xử lý người chơi bị đánh: Thệ Ước, Lạc Hoa, Bánh Xe Mahoraga, và Domain Clash bị đẩy lùi!
+            if (event.getEntity() instanceof ServerPlayer victim) {
+                ServerLevel level = victim.serverLevel();
+                long now = level.getGameTime();
+                UUID uuid = victim.getUUID();
+
+                if (BINDING_VOW_UNTIL.getOrDefault(uuid, 0L) > now) {
+                    event.setAmount(event.getAmount() * 1.35F);
+                }
+                if (FALLING_BLOSSOM_UNTIL.getOrDefault(uuid, 0L) > now) {
+                    event.setAmount(event.getAmount() * 0.35F);
+                }
+                // Bánh Xe Thích Nghi Mahoraga (cầm ở Offhand hoặc Mainhand)
+                if (isHoldingMahoragaWheel(victim)) {
+                    if (PLAYER_WHEEL_EXPIRE.getOrDefault(uuid, 0L) < now) {
+                        PLAYER_WHEEL_ADAPT.remove(uuid);
+                    }
+                    String srcKey = event.getSource().getMsgId();
+                    Map<String, Integer> adaptMap = PLAYER_WHEEL_ADAPT.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
+                    int stacks = Math.min(3, adaptMap.getOrDefault(srcKey, 0) + 1);
+                    adaptMap.put(srcKey, stacks);
+                    PLAYER_WHEEL_EXPIRE.put(uuid, now + 600L);
+                    float reduction = stacks * 0.15F; // 15% -> 30% -> 45%
+                    event.setAmount(event.getAmount() * (1.0F - reduction));
+                    if (stacks <= 3) {
+                        level.playSound(null, victim.getX(), victim.getY(), victim.getZ(),
+                                SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.85F, 1.15F + stacks * 0.15F);
+                        spawnShockwave(level, victim.position().add(0, 2.2, 0), PARTICLE_MAHORAGA_GOLD, 0.3, 1.8, 5);
+                    }
+                }
+                // Nếu bị Sukuna đánh trúng khi đang Tranh Chấp Lãnh Địa -> bị đẩy lùi thanh thắng!
+                Entity attacker = event.getSource().getEntity();
+                if (attacker != null) {
+                    BossTracker bt = ACTIVE_CURSES.get(attacker.getUUID());
+                    if (bt != null && isSukunaType(bt.type)) {
+                        pushDomainClash(victim, -15, "Bị Sukuna đánh trúng!");
+                    }
+                }
+            }
+
+            // Cận chiến của người chơi -> Thiên Nghịch Mâu, Domain Clash, Combo & Hắc Thiểm
+            if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) {
+                return;
+            }
+            if (event.getSource().getDirectEntity() != attacker || event.getEntity() == attacker) {
+                return;
+            }
+
+            ServerLevel level = attacker.serverLevel();
+            long now = level.getGameTime();
+            LivingEntity target = event.getEntity();
+
+            // Hiệu ứng đặc biệt khi chém bằng Thiên Nghịch Mâu (Inverted Spear of Heaven)
+            if (attacker.getMainHandItem().is(REG_INVERTED_SPEAR.get())) {
+                event.setAmount(event.getAmount() + 10.0F);
+                BossTracker bt = ACTIVE_CURSES.get(target.getUUID());
+                if (bt != null) {
+                    bt.adaptationHits.clear(); // Phá sạch Thích Nghi của Mahoraga!
+                    bt.nextSkillTick = Math.max(bt.nextSkillTick, now + 50L); // Ngắt chiêu Boss!
+                    addBossStagger(level, target, bt, 18.0F, attacker);
+                    spawnShockwave(level, target.position().add(0, 1.0, 0), PARTICLE_INFINITY, 0.4, 2.8, 6);
+                }
+            }
+
+            addComboScore(attacker, 8);
+            BossTracker targetBoss = ACTIVE_CURSES.get(target.getUUID());
+            if (targetBoss != null && isSukunaType(targetBoss.type)) {
+                pushDomainClash(attacker, 12, "Đánh trúng Sukuna");
+            }
+
+            boolean isCritJump = attacker.fallDistance > 0.1F && !attacker.onGround();
+            double chance = isCritJump ? CRIT_BLACK_FLASH_CHANCE : BASE_BLACK_FLASH_CHANCE;
+            if (ZONE_UNTIL_TICK.getOrDefault(attacker.getUUID(), 0L) > now) {
+                chance += 0.14;
+            }
+            if (getComboScore(attacker) >= 85) {
+                chance += 0.10;
+            }
+            if (BINDING_VOW_UNTIL.getOrDefault(attacker.getUUID(), 0L) > now) {
+                chance = Math.max(chance, 0.50);
+            }
+
+            if (RANDOM.nextDouble() < chance) {
+                int chain = Math.min(4, getBlackFlashChain(attacker) + 1);
+                float bonusMult = 2.4F + chain * 0.25F;
+                event.setAmount((event.getAmount() * bonusMult + 8.0F) * DAMAGE_SCALE);
+                triggerBlackFlashVisuals(attacker, target);
+                if (targetBoss != null && targetBoss.type.isBoss) {
+                    addBossStagger(level, target, targetBoss, 26.0F, attacker);
+                    if (isSukunaType(targetBoss.type)) {
+                        pushDomainClash(attacker, 25, "HẮC THIỂM!");
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onLivingHurt: " + e.getMessage());
+        }
+    }
+
+    private static void triggerBlackFlashVisuals(ServerPlayer attacker, LivingEntity target) {
+        ServerLevel level = attacker.serverLevel();
+        long now = level.getGameTime();
+        int chain = Math.min(4, getBlackFlashChain(attacker) + 1);
+        BLACK_FLASH_CHAIN.put(attacker.getUUID(), chain);
+        BLACK_FLASH_CHAIN_UNTIL.put(attacker.getUUID(), now + 260L);
+        addStat(attacker, NBT_STAT_BF, 1);
+        addComboScore(attacker, 25);
+
+        setCE(attacker, getCE(attacker) + 35 + chain * 8);
+        ZONE_UNTIL_TICK.put(attacker.getUUID(), now + 320L);
+        attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 240, 1));
+        attacker.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 240, chain >= 3 ? 2 : 1));
+
+        Vec3 hitCenter = target.position().add(0, target.getBbHeight() * 0.55, 0);
+        if (chain >= 4) {
+            Map<String, Long> map = SKILL_COOLDOWNS.get(attacker.getUUID());
+            if (map != null) {
+                map.clear();
+            }
+            attacker.heal(8.0F);
+            triggerHitstop(level, hitCenter, attacker.getUUID(), 14.0);
+        }
+        int bolts = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 2 : 4;
+        for (int i = 0; i < bolts; i++) {
+            double ang = (Math.PI * 2.0 / bolts) * i + RANDOM.nextDouble() * 0.8;
+            Vec3 end = hitCenter.add(Math.cos(ang) * 3.4, (RANDOM.nextDouble() - 0.3) * 2.4, Math.sin(ang) * 3.4);
+            drawJaggedLightning(level, PARTICLE_BLACK_FLASH_CORE, PARTICLE_BLACK_FLASH_RED, hitCenter, end, 5);
+        }
+        spawnParticleSafe(level, ParticleTypes.FLASH, hitCenter.x, hitCenter.y, hitCenter.z, 1, 0, 0, 0, 0);
+        spawnShockwave(level, hitCenter, PARTICLE_BLACK_FLASH_CORE, 0.5, 4.2 + chain * 0.4, 7);
+        level.playSound(null, hitCenter.x, hitCenter.y, hitCenter.z,
+                SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 1.3F, 0.65F + chain * 0.08F);
+
+        syncHudToClient(attacker, FLASH_BLACK_FLASH, 18);
+        String sub = (chain >= 4)
+                ? "§6§lCHUỖI x4 MAX! • HỒI FULL KỸ NĂNG & +35% SÁT THƯƠNG!"
+                : "§cKOKUSEN x" + chain + "! • §fNhập Tâm 120% & +" + (35 + chain * 8) + " CE";
+        sendTitle(attacker, "§4§l⚡ HẮC THIỂM x" + chain + " ⚡", sub, 2, 24, 8);
+    }
+
+    // ========================================================================
+    // VÒNG LẶP PLAYER TICK & SERVER TICK
+    // ========================================================================
+
+    @SubscribeEvent
+    public void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) {
+            return;
+        }
+        if (!(event.player instanceof ServerPlayer player)) {
+            return;
+        }
+
+        try {
+            ServerLevel level = player.serverLevel();
+            long time = level.getGameTime();
+            UUID uuid = player.getUUID();
+            boolean wearingBlindfold = isWearingBlindfold(player);
+            boolean vowActive = BINDING_VOW_UNTIL.getOrDefault(uuid, 0L) > time;
+            boolean holdingGojo = !getSkillId(player.getMainHandItem()).isEmpty() || !getSkillId(player.getOffhandItem()).isEmpty();
+            boolean highCombo = getComboScore(player) >= 85;
+            int maxCe = getMaxCE(player);
+
+            // Cửa sổ phản đòn Hắc Thiểm khi vung tay (0.3s / 6 tick)
+            if (player.swinging && player.swingTime == 1) {
+                PARRY_WINDOW_UNTIL.put(uuid, time + 6L);
+            }
+
+            // Trạng thái Honored One (bay lơ lửng 15s + hào quang vàng-xanh)
+            Long honoredUntil = HONORED_ONE_UNTIL.get(uuid);
+            boolean gravityLocked = GRAVITY_LOCK_UNTIL.getOrDefault(uuid, 0L) > time;
+            if (honoredUntil != null) {
+                if (time >= honoredUntil) {
+                    HONORED_ONE_UNTIL.remove(uuid);
+                    if (!INFINITY_ACTIVE.contains(uuid)) {
+                        setInfinityFlight(player, false);
+                    }
+                } else {
+                    if (!gravityLocked) {
+                        setInfinityFlight(player, true);
+                    }
+                    if (time % 6 == 0) {
+                        double a = time * 0.35;
+                        spawnParticleSafe(level, PARTICLE_MAHORAGA_GOLD,
+                                player.getX() + Math.cos(a) * 1.1, player.getY() + 1.0, player.getZ() + Math.sin(a) * 1.1,
+                                1, 0, 0, 0, 0);
+                        spawnParticleSafe(level, PARTICLE_INFINITY,
+                                player.getX() - Math.cos(a) * 1.1, player.getY() + 1.4, player.getZ() - Math.sin(a) * 1.1,
+                                1, 0, 0, 0, 0);
+                    }
+                }
+            }
+
+            // Trọng lực Kenjaku đè xuống đất (khóa bay 3s)
+            if (gravityLocked) {
+                setInfinityFlight(player, false);
+                if (player.getDeltaMovement().y > -0.25) {
+                    player.setDeltaMovement(player.getDeltaMovement().x, -0.55, player.getDeltaMovement().z);
+                    player.hurtMarked = true;
+                }
+            }
+
+            // Âm thanh nhịp tim kịch tính (Warden Heartbeat) khi Tranh Chấp Lãnh Địa hoặc Thệ Ước
+            DomainInstance myDom = ACTIVE_DOMAINS.get(uuid);
+            boolean inClash = myDom != null && findRivalShrine(myDom) != null;
+            if ((inClash || vowActive) && time % 20 == 0) {
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 0.95F, inClash ? 1.15F : 0.95F);
+            }
+
+            if (wearingBlindfold && time % 40 == 0) {
+                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 240, 0, false, false));
+            }
+
+            // Vòng Bánh Xe Vàng 3D quay trên đầu người chơi khi cầm Bánh Xe Mahoraga!
+            if (isHoldingMahoragaWheel(player) && time % 8 == 0) {
+                double spin = time * 0.2;
+                Vec3 halo = player.position().add(0, 2.35, 0);
+                int pts = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 3 : 6;
+                for (int i = 0; i < pts; i++) {
+                    double a = spin + i * (Math.PI * 2.0 / pts);
+                    spawnParticleSafe(level, PARTICLE_MAHORAGA_GOLD,
+                            halo.x + Math.cos(a) * 0.85, halo.y, halo.z + Math.sin(a) * 0.85,
+                            1, 0, 0, 0, 0);
+                }
+            }
+
+            if (player.isShiftKeyDown() && holdingGojo && getCE(player) < maxCe) {
+                if (time % 6 == 0) {
+                    int gain = (wearingBlindfold ? FOCUS_CE_REGEN + 6 : FOCUS_CE_REGEN) * (vowActive ? 2 : 1);
+                    setCE(player, getCE(player) + gain);
+                    drawHorizontalRing(level, PARTICLE_INFINITY, player.position().add(0, 0.15, 0), 1.05, 8);
+                }
+            } else if (time % 20 == 0 && getCE(player) < maxCe) {
+                int regen = PASSIVE_CE_REGEN * (wearingBlindfold ? 2 : 1) * (vowActive ? 3 : 1) + (highCombo ? 4 : 0);
+                setCE(player, getCE(player) + regen);
+            }
+
+            if (vowActive && time % 8 == 0) {
+                drawHorizontalRing(level, PARTICLE_VOW, player.position().add(0, 0.25, 0), 1.35, 8);
+            }
+            if (FALLING_BLOSSOM_UNTIL.getOrDefault(uuid, 0L) > time && time % 6 == 0) {
+                double a = time * 0.45;
+                spawnParticleSafe(level, PARTICLE_BLOSSOM,
+                        player.getX() + Math.cos(a) * 1.15, player.getY() + 1.0 + Math.sin(a * 2) * 0.35, player.getZ() + Math.sin(a) * 1.15,
+                        1, 0, 0, 0, 0);
+            }
+
+            if (INFINITY_ACTIVE.contains(uuid)) {
+                if (!gravityLocked) {
+                    setInfinityFlight(player, true);
+                }
+                // Đi trên nước & dung nham khi bật Vô Hạ Hạn!
+                if (!player.isShiftKeyDown() && !player.getAbilities().flying) {
+                    BlockPos feet = player.blockPosition();
+                    var fAt = level.getFluidState(feet);
+                    var fBelow = level.getFluidState(feet.below());
+                    boolean onLiquid = fAt.is(FluidTags.WATER) || fAt.is(FluidTags.LAVA)
+                            || fBelow.is(FluidTags.WATER) || fBelow.is(FluidTags.LAVA);
+                    if (onLiquid) {
+                        Vec3 vel = player.getDeltaMovement();
+                        if (vel.y < 0.02) {
+                            player.setDeltaMovement(vel.x, 0.06, vel.z);
+                            player.hurtMarked = true;
+                        }
+                        player.fallDistance = 0.0F;
+                        player.clearFire();
+                        if (time % 6 == 0) {
+                            spawnParticleSafe(level, PARTICLE_INFINITY, player.getX(), player.getY() + 0.05, player.getZ(), 2, 0.35, 0.02, 0.35, 0.01);
+                        }
+                    }
+                }
+                if (time % 20 == 0) {
+                    int drain = getEffectiveCost(player, 2);
+                    if (getCE(player) < drain) {
+                        INFINITY_ACTIVE.remove(uuid);
+                        if (HONORED_ONE_UNTIL.getOrDefault(uuid, 0L) <= time) {
+                            setInfinityFlight(player, false);
+                        }
+                        player.sendSystemMessage(Component.literal("§c[Vô Hạ Hạn] Tự tắt do hết Chú Lực!"));
+                    } else {
+                        setCE(player, getCE(player) - drain);
+                    }
+                }
+
+                int ringPeriod = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 6 : 4;
+                if (time % ringPeriod == 0) {
+                    double baseAngle = time * 0.26;
+                    Vec3 c = player.position().add(0, 1.05, 0);
+                    int pts = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 3 : 4;
+                    for (int i = 0; i < pts; i++) {
+                        double a = baseAngle + (Math.PI * 2.0 / pts) * i;
+                        spawnParticleSafe(level, PARTICLE_INFINITY,
+                                c.x + Math.cos(a) * 1.35, c.y + Math.sin(a) * 0.52, c.z + Math.sin(a) * 1.35,
+                                1, 0, 0, 0, 0);
+                    }
+                }
+
+                if (time % 4 == 0) {
+                    boolean shiftPress = player.isShiftKeyDown();
+                    AABB barrier = player.getBoundingBox().inflate(shiftPress ? 4.5 : 3.8);
+                    for (Entity entity : level.getEntities(player, barrier)) {
+                        if (entity instanceof Projectile proj && proj.getOwner() != player) {
+                            if (shiftPress) {
+                                Vec3 rev = proj.position().subtract(player.getEyePosition()).normalize().scale(1.85);
+                                proj.setOwner(player);
+                                proj.setNoGravity(false);
+                                proj.setDeltaMovement(rev);
+                                proj.hurtMarked = true;
+                                spawnParticleSafe(level, PARTICLE_INFINITY, proj.getX(), proj.getY(), proj.getZ(), 2, 0.1, 0.1, 0.1, 0.02);
+                                level.playSound(null, proj.getX(), proj.getY(), proj.getZ(),
+                                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65F, 1.8F);
+                            } else {
+                                proj.setDeltaMovement(Vec3.ZERO);
+                                proj.setNoGravity(true);
+                                proj.hurtMarked = true;
+                                if (proj.tickCount > 60) {
+                                    proj.discard();
+                                }
+                            }
+                        } else if (entity instanceof LivingEntity target && target != player && target.isAlive()) {
+                            BossTracker bt = ACTIVE_CURSES.get(target.getUUID());
+                            if (bt != null && bt.type == CurseType.TOJI) {
+                                continue;
+                            }
+                            if (target instanceof Monster || bt != null) {
+                                Vec3 push = target.position().subtract(player.position());
+                                if (push.lengthSqr() > 0.001) {
+                                    Vec3 dir = push.normalize();
+                                    double force = shiftPress ? 1.15 : 0.6;
+                                    target.setDeltaMovement(dir.x * force, shiftPress ? 0.24 : 0.12, dir.z * force);
+                                    target.hurtMarked = true;
+                                    if (shiftPress) {
+                                        // Ép Nát Vào Tường (Shibuya Hanami Crush)!
+                                        BlockPos wallPos = BlockPos.containing(target.position().add(dir.scale(1.15)).add(0, 0.8, 0));
+                                        BlockState wallState = level.getBlockState(wallPos);
+                                        BlockState wallAbove = level.getBlockState(wallPos.above());
+                                        boolean hitWall = wallState.blocksMotion() || wallAbove.blocksMotion();
+                                        if (hitWall && WALL_CRUSH_COOLDOWN.getOrDefault(target.getUUID(), 0L) <= time) {
+                                            WALL_CRUSH_COOLDOWN.put(target.getUUID(), time + 18L);
+                                            BlockState shatter = wallState.blocksMotion() ? wallState : wallAbove;
+                                            dealJujutsuDamage(level, target, player, 26.0F * DAMAGE_SCALE, DMG_TYPE_BLUE, false);
+                                            if (bt != null) {
+                                                addBossStagger(level, target, bt, 28.0F, player);
+                                            }
+                                            spawnParticleSafe(level, new BlockParticleOption(ParticleTypes.BLOCK, shatter),
+                                                    wallPos.getX() + 0.5, wallPos.getY() + 0.5, wallPos.getZ() + 0.5, 8, 0.4, 0.5, 0.4, 0.15);
+                                            spawnParticleSafe(level, ParticleTypes.EXPLOSION,
+                                                    target.getX(), target.getY() + 1.0, target.getZ(), 1, 0, 0, 0, 0);
+                                            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                                                    SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.1F, 0.9F);
+                                            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                                                    SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1.2F, 0.7F);
+                                            player.displayClientMessage(Component.literal("§b§l✦ SHIBUYA CRUSH! ÉP NÁT VÀO TƯỜNG! ✦"), true);
+                                        } else if (time % 12 == 0) {
+                                            dealJujutsuDamage(level, target, player, 6.0F * DAMAGE_SCALE, DMG_TYPE_BLUE, false);
+                                            spawnParticleSafe(level, ParticleTypes.SONIC_BOOM, target.getX(), target.getY() + 1.0, target.getZ(), 1, 0, 0, 0, 0);
+                                            level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                                                    SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.45F, 1.4F);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Long sdUntil = SIMPLE_DOMAIN_UNTIL.get(uuid);
+            if (sdUntil != null) {
+                if (time >= sdUntil) {
+                    SIMPLE_DOMAIN_UNTIL.remove(uuid);
+                } else {
+                    if (time % 5 == 0) {
+                        drawHorizontalRing(level, PARTICLE_SIMPLE_DOMAIN, player.position().add(0, 0.15, 0), 4.5, 16);
+                    }
+                    if (time % 10 == 0) {
+                        AABB sdArea = player.getBoundingBox().inflate(4.5);
+                        for (LivingEntity foe : level.getEntitiesOfClass(LivingEntity.class, sdArea,
+                                e -> e != player && e.isAlive() && (e instanceof Monster || ACTIVE_CURSES.containsKey(e.getUUID())))) {
+                            dealJujutsuDamage(level, foe, player, 8.5F * DAMAGE_SCALE, DMG_TYPE_MELEE, false);
+                            Vec3 away = foe.position().subtract(player.position());
+                            Vec3 dir = away.lengthSqr() > 0.001 ? away.normalize() : new Vec3(0, 1, 0);
+                            foe.setDeltaMovement(dir.x * 0.95, 0.35, dir.z * 0.95);
+                            foe.hurtMarked = true;
+                            spawnParticleSafe(level, ParticleTypes.SWEEP_ATTACK, foe.getX(), foe.getY() + 1.0, foe.getZ(), 1, 0, 0, 0, 0);
+                            level.playSound(null, foe.getX(), foe.getY(), foe.getZ(),
+                                    SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.85F, 1.4F);
+                        }
+                    }
+                }
+            }
+
+            // Làm mới cache quét mục tiêu Lục Nhãn mỗi 6 tick (tránh raycast spam)
+            if (time % 6 == 0) {
+                LivingEntity scanned = findTargetInSight(level, player, 28.0);
+                if (scanned != null && scanned.isAlive()) {
+                    String tName = scanned.getDisplayName().getString();
+                    if (tName.length() > 36) tName = tName.substring(0, 36);
+                    float tHp = Math.max(0.0F, Math.min(1.0F, scanned.getHealth() / Math.max(1.0F, scanned.getMaxHealth())));
+                    String tInfo;
+                    int tStagger = -2;
+                    BossTracker bt = ACTIVE_CURSES.get(scanned.getUUID());
+                    if (bt != null) {
+                        if (bt.type.isBoss) {
+                            tStagger = (bt.staggeredUntil > time) ? -1 : Math.round(bt.stagger);
+                        }
+                        if (bt.type == CurseType.MAHORAGA) {
+                            int maxAdapt = bt.adaptationHits.values().stream().mapToInt(h -> Math.min(3, h / 3)).max().orElse(0);
+                            tInfo = String.format("HP %.0f/%.0f | Thích nghi %d/3", scanned.getHealth(), scanned.getMaxHealth(), maxAdapt);
+                        } else if (isSukunaType(bt.type) && bt.phase2) {
+                            tInfo = String.format("HP %.0f/%.0f | PHASE 2 TRẢM KÍCH", scanned.getHealth(), scanned.getMaxHealth());
+                        } else {
+                            tInfo = String.format("HP %.0f/%.0f | %s", scanned.getHealth(), scanned.getMaxHealth(), bt.type.isBoss ? "ĐẶC CẤP" : "CHÚ LINH");
+                        }
+                    } else {
+                        tInfo = String.format("HP %.0f/%.0f", scanned.getHealth(), scanned.getMaxHealth());
+                    }
+                    CACHED_TARGET_SCAN.put(uuid, new TargetScanCache(tName, tHp, tInfo, tStagger, time));
+                } else {
+                    CACHED_TARGET_SCAN.remove(uuid);
+                }
+            }
+
+            if (time % 5 == 0) {
+                syncHudToClient(player, FLASH_NONE, 0);
+            }
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onPlayerTick: " + e.getMessage());
+        }
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        try {
+            MinecraftServer server = event.getServer();
+            LAG_FIX.onTick(server);
+            tickTelekinesis(server);
+            tickHitstops();
+            tickEnergyOrbs(server);
+            tickShockwaves();
+            tickBarrages(server);
+            tickDomains(server);
+            tickBossShrines(server);
+            tickDomainRestores();
+            tickCursedSpiritsAndSpawning(server);
+            tickShibuyaRaids(server);
+        } catch (Exception e) {
+            System.err.println("[GojoJJKMod] Lỗi onServerTick: " + e.getMessage());
+        }
+    }
+
+    private static void tickEnergyOrbs(MinecraftServer server) {
+        if (ACTIVE_ORBS.isEmpty()) {
+            return;
+        }
+        for (EnergyOrb orb : ACTIVE_ORBS) {
+            orb.age++;
+            if (orb.age > orb.maxAge) {
+                if (orb.type == EnergyOrb.Type.BLUE || orb.type == EnergyOrb.Type.MAX_BLUE) {
+                    spawnShockwave(orb.level, orb.pos, PARTICLE_BLUE, 0.8, orb.type == EnergyOrb.Type.MAX_BLUE ? 7.5 : 4.5, 8);
+                    orb.level.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                            SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.2F);
+                }
+                ACTIVE_ORBS.remove(orb);
+                continue;
+            }
+
+            ServerPlayer owner = server.getPlayerList().getPlayer(orb.ownerId);
+
+            if (orb.type == EnergyOrb.Type.BLUE || orb.type == EnergyOrb.Type.MAX_BLUE) {
+                boolean isMax = (orb.type == EnergyOrb.Type.MAX_BLUE);
+                BlockPos nextPos = BlockPos.containing(orb.pos.add(orb.velocity));
+                if (orb.level.getBlockState(nextPos).isAir() && orb.age < 18) {
+                    orb.pos = orb.pos.add(orb.velocity);
+                }
+
+                if (orb.age % 2 == 0) {
+                    double rad = (isMax ? 2.3 : 1.25) * (orb.amplified ? 1.3 : 1.0);
+                    double ang = orb.age * 0.55;
+                    int arms = isMax ? 4 : 3;
+                    for (int i = 0; i < arms; i++) {
+                        double a = ang + i * (Math.PI * 2.0 / arms);
+                        spawnParticleSafe(orb.level, PARTICLE_BLUE,
+                                orb.pos.x + Math.cos(a) * rad, orb.pos.y + Math.sin(a * 2) * 0.7, orb.pos.z + Math.sin(a) * rad,
+                                1, 0, 0, 0, 0);
+                    }
+                    spawnParticleSafe(orb.level, PARTICLE_BLUE, orb.pos.x, orb.pos.y, orb.pos.z, isMax ? 5 : 3, 0.4, 0.4, 0.4, 0.03);
+                }
+
+                if (orb.age % 2 == 0) {
+                    double pullRadius = (isMax ? 10.5 : 7.5) * (orb.amplified ? 1.25 : 1.0);
+                    AABB pullArea = new AABB(orb.pos.x - pullRadius, orb.pos.y - 5.5, orb.pos.z - pullRadius,
+                            orb.pos.x + pullRadius, orb.pos.y + 5.5, orb.pos.z + pullRadius);
+                    for (Projectile proj : orb.level.getEntitiesOfClass(Projectile.class, pullArea, p -> p.getOwner() != owner)) {
+                        Vec3 pull = orb.pos.subtract(proj.position()).normalize().scale(0.65);
+                        proj.setDeltaMovement(pull);
+                        proj.hurtMarked = true;
+                    }
+                    for (LivingEntity target : orb.level.getEntitiesOfClass(LivingEntity.class, pullArea, e -> e != owner && e.isAlive())) {
+                        Vec3 pull = orb.pos.subtract(target.position());
+                        double dist = pull.length();
+                        if (dist > 0.4) {
+                            Vec3 dir = pull.normalize();
+                            Vec3 swirl = isMax ? new Vec3(-dir.z * 0.35, 0.24, dir.x * 0.35) : new Vec3(0, 0.12, 0);
+                            target.setDeltaMovement(dir.scale(isMax ? 0.74 : 0.58).add(swirl));
+                            target.hurtMarked = true;
+                        }
+                        if (orb.age % 8 == 0 && dist <= (isMax ? 5.0 : 3.6)) {
+                            dealJujutsuDamage(orb.level, target, owner, (isMax ? 9.0F : 6.0F) * orb.damageMultiplier, DMG_TYPE_BLUE, false);
+                        }
+                    }
+                }
+            } else if (orb.type == EnergyOrb.Type.RED_HOMING) {
+                for (EnergyOrb other : ACTIVE_ORBS) {
+                    if (other != orb && other.level == orb.level
+                            && (other.type == EnergyOrb.Type.BLUE || other.type == EnergyOrb.Type.MAX_BLUE)
+                            && other.pos.distanceTo(orb.pos) < 3.6) {
+                        triggerResonanceHollowPurple(orb.level, owner, other.pos, Math.max(orb.damageMultiplier, other.damageMultiplier));
+                        ACTIVE_ORBS.remove(other);
+                        ACTIVE_ORBS.remove(orb);
+                        return;
+                    }
+                }
+
+                LivingEntity homingTarget = null;
+                double bestD = 24.0;
+                AABB search = new AABB(orb.pos.x - 16, orb.pos.y - 9, orb.pos.z - 16, orb.pos.x + 16, orb.pos.y + 9, orb.pos.z + 16);
+                for (LivingEntity e : orb.level.getEntitiesOfClass(LivingEntity.class, search, ent -> ent != owner && ent.isAlive())) {
+                    double d = e.position().distanceTo(orb.pos);
+                    if (d < bestD) {
+                        bestD = d;
+                        homingTarget = e;
+                    }
+                }
+                if (homingTarget != null && orb.age > 5) {
+                    Vec3 desired = homingTarget.getEyePosition().subtract(orb.pos).normalize().scale(1.28);
+                    orb.velocity = orb.velocity.scale(0.65).add(desired.scale(0.35));
+                }
+                orb.pos = orb.pos.add(orb.velocity);
+                spawnParticleSafe(orb.level, PARTICLE_RED, orb.pos.x, orb.pos.y, orb.pos.z, 5, 0.22, 0.22, 0.22, 0.03);
+
+                boolean hit = (homingTarget != null && homingTarget.getEyePosition().distanceTo(orb.pos) < 2.2)
+                        || !orb.level.getBlockState(BlockPos.containing(orb.pos)).isAir();
+                if (hit || orb.age >= orb.maxAge - 1) {
+                    spawnParticleSafe(orb.level, ParticleTypes.FLASH, orb.pos.x, orb.pos.y, orb.pos.z, 1, 0, 0, 0, 0);
+                    spawnParticleSafe(orb.level, ParticleTypes.SONIC_BOOM, orb.pos.x, orb.pos.y, orb.pos.z, 1, 0, 0, 0, 0);
+                    spawnShockwave(orb.level, orb.pos, PARTICLE_RED, 0.6, orb.amplified ? 7.8 : 6.0, 8);
+                    orb.level.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                            SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.3F, 0.9F);
+                    double r = orb.amplified ? 7.2 : 5.6;
+                    AABB blast = new AABB(orb.pos.x - r, orb.pos.y - 4.0, orb.pos.z - r, orb.pos.x + r, orb.pos.y + 4.0, orb.pos.z + r);
+                    for (LivingEntity victim : orb.level.getEntitiesOfClass(LivingEntity.class, blast, ent -> ent != owner && ent.isAlive())) {
+                        dealJujutsuDamage(orb.level, victim, owner, 34.0F * orb.damageMultiplier, DMG_TYPE_RED, false);
+                        Vec3 push = victim.position().subtract(orb.pos);
+                        Vec3 dir = push.lengthSqr() > 0.001 ? push.normalize() : new Vec3(0, 1, 0);
+                        victim.setDeltaMovement(dir.x * 2.4, 0.9, dir.z * 2.4);
+                        victim.hurtMarked = true;
+                    }
+                    ACTIVE_ORBS.remove(orb);
+                }
+            } else if (orb.type == EnergyOrb.Type.PURPLE) {
+                if (orb.age <= 16) {
+                    if (owner != null) {
+                        Vec3 look = owner.getLookAngle().normalize();
+                        orb.pos = owner.getEyePosition().add(look.scale(3.0));
+                        orb.velocity = look.scale(1.42);
+                    }
+                    double angle = orb.age * 0.78;
+                    double r = Math.max(0.1, (16 - orb.age) * 0.14);
+                    spawnParticleSafe(orb.level, PARTICLE_BLUE, orb.pos.x + Math.cos(angle) * r, orb.pos.y, orb.pos.z + Math.sin(angle) * r, 3, 0.15, 0.15, 0.15, 0.02);
+                    spawnParticleSafe(orb.level, PARTICLE_RED, orb.pos.x - Math.cos(angle) * r, orb.pos.y, orb.pos.z - Math.sin(angle) * r, 3, 0.15, 0.15, 0.15, 0.02);
+                    if (orb.age == 16) {
+                        spawnParticleSafe(orb.level, ParticleTypes.FLASH, orb.pos.x, orb.pos.y, orb.pos.z, 1, 0, 0, 0, 0);
+                        spawnShockwave(orb.level, orb.pos, PARTICLE_PURPLE, 0.6, orb.amplified ? 7.2 : 5.2, 8);
+                        orb.level.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                                SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.5F, 0.85F);
+                    }
+                } else {
+                    orb.pos = orb.pos.add(orb.velocity);
+                    double helixAngle = orb.age * 0.9;
+                    Vec3 dir = orb.velocity.normalize();
+                    Vec3 side = dir.cross(new Vec3(0, 1, 0));
+                    if (side.lengthSqr() < 0.001) side = new Vec3(1, 0, 0);
+                    side = side.normalize();
+                    Vec3 up = side.cross(dir).normalize();
+                    double helixR = orb.amplified ? 2.4 : 1.8;
+                    Vec3 offset = side.scale(Math.cos(helixAngle) * helixR).add(up.scale(Math.sin(helixAngle) * helixR));
+
+                    spawnParticleSafe(orb.level, PARTICLE_PURPLE, orb.pos.x, orb.pos.y, orb.pos.z, 8, 0.85, 0.85, 0.85, 0.04);
+                    spawnParticleSafe(orb.level, PARTICLE_BLUE, orb.pos.x + offset.x, orb.pos.y + offset.y, orb.pos.z + offset.z, 2, 0.1, 0.1, 0.1, 0.02);
+                    spawnParticleSafe(orb.level, PARTICLE_RED, orb.pos.x - offset.x, orb.pos.y - offset.y, orb.pos.z - offset.z, 2, 0.1, 0.1, 0.1, 0.02);
+                    if (orb.age % 5 == 0) {
+                        spawnParticleSafe(orb.level, ParticleTypes.SONIC_BOOM, orb.pos.x, orb.pos.y, orb.pos.z, 1, 0, 0, 0, 0);
+                    }
+
+                    double hitR = orb.amplified ? 5.2 : 4.1;
+                    AABB hitArea = new AABB(orb.pos.x - hitR, orb.pos.y - hitR, orb.pos.z - hitR,
+                            orb.pos.x + hitR, orb.pos.y + hitR, orb.pos.z + hitR);
+                    for (LivingEntity target : orb.level.getEntitiesOfClass(LivingEntity.class, hitArea, e -> e != owner && e.isAlive())) {
+                        dealJujutsuDamage(orb.level, target, owner, 58.0F * orb.damageMultiplier, DMG_TYPE_PURPLE, true);
+                        target.setDeltaMovement(orb.velocity.x * 1.6, 0.7, orb.velocity.z * 1.6);
+                        target.hurtMarked = true;
+                    }
+
+                    if (HOLLOW_PURPLE_GRIEF) {
+                        carveHollowTunnel(orb.level, BlockPos.containing(orb.pos), orb.amplified ? 3 : 2);
+                    }
+                }
+            } else if (orb.type == EnergyOrb.Type.PURPLE_NUKE) {
+                if (orb.age < 24) {
+                    if (orb.age % 2 == 0) {
+                        double gap = (1.0 - orb.age / 24.0) * 6.5;
+                        spawnParticleSafe(orb.level, PARTICLE_BLUE, orb.pos.x - gap, orb.pos.y, orb.pos.z, 5, 0.35, 0.35, 0.35, 0.03);
+                        spawnParticleSafe(orb.level, PARTICLE_RED, orb.pos.x + gap, orb.pos.y, orb.pos.z, 5, 0.35, 0.35, 0.35, 0.03);
+                    }
+                } else if (orb.age == 24) {
+                    spawnParticleSafe(orb.level, ParticleTypes.FLASH, orb.pos.x, orb.pos.y, orb.pos.z, 2, 0.8, 0.8, 0.8, 0);
+                    spawnParticleSafe(orb.level, ParticleTypes.SONIC_BOOM, orb.pos.x, orb.pos.y, orb.pos.z, 3, 1.8, 1.8, 1.8, 0);
+                    spawnShockwave(orb.level, orb.pos, PARTICLE_PURPLE, 1.2, orb.amplified ? 16.5 : 13.5, 12);
+                    orb.level.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                            SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.0F, 0.6F);
+                    orb.level.playSound(null, orb.pos.x, orb.pos.y, orb.pos.z,
+                            SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.0F, 0.55F);
+
+                    if (owner != null) {
+                        syncHudToClient(owner, FLASH_PURPLE, 26);
+                    }
+
+                    double nr = orb.amplified ? 18.0 : 14.5;
+                    AABB nukeBox = new AABB(orb.pos.x - nr, orb.pos.y - 10.0, orb.pos.z - nr,
+                            orb.pos.x + nr, orb.pos.y + 10.0, orb.pos.z + nr);
+                    for (LivingEntity victim : orb.level.getEntitiesOfClass(LivingEntity.class, nukeBox, e -> e != owner && e.isAlive())) {
+                        dealJujutsuDamage(orb.level, victim, owner, 72.0F * orb.damageMultiplier, DMG_TYPE_PURPLE, true);
+                        Vec3 push = victim.position().subtract(orb.pos);
+                        Vec3 dir = push.lengthSqr() > 0.001 ? push.normalize() : new Vec3(0, 1, 0);
+                        victim.setDeltaMovement(dir.x * 2.8, 1.2, dir.z * 2.8);
+                        victim.hurtMarked = true;
+                    }
+                    if (HOLLOW_PURPLE_GRIEF) {
+                        carveHollowTunnel(orb.level, BlockPos.containing(orb.pos), 4);
+                    }
+                } else if (orb.age % 3 == 0) {
+                    spawnParticleSafe(orb.level, PARTICLE_PURPLE, orb.pos.x, orb.pos.y, orb.pos.z, 6, 3.2, 2.4, 3.2, 0.06);
+                }
+            }
+        }
+    }
+
+    private static void carveHollowTunnel(ServerLevel level, BlockPos c, int r) {
+        int r2 = r * r + 1;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    if (dx * dx + dy * dy + dz * dz <= r2) {
+                        BlockPos p = c.offset(dx, dy, dz);
+                        BlockState st = level.getBlockState(p);
+                        if (!st.isAir() && !st.is(Blocks.BEDROCK) && level.getBlockEntity(p) == null) {
+                            level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void tickTelekinesis(MinecraftServer server) {
+        if (ACTIVE_TELEKINESIS.isEmpty()) {
+            return;
+        }
+        for (UUID ownerId : new ArrayList<>(ACTIVE_TELEKINESIS.keySet())) {
+            TelekinesisTask tk = ACTIVE_TELEKINESIS.get(ownerId);
+            if (tk == null) continue;
+            ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
+            Entity raw = tk.level.getEntity(tk.targetId);
+            if (owner == null || !(raw instanceof LivingEntity target) || !target.isAlive()) {
+                if (raw instanceof LivingEntity le) le.setNoGravity(false);
+                ACTIVE_TELEKINESIS.remove(ownerId);
+                continue;
+            }
+            if (!tk.thrown) {
+                tk.holdTicks++;
+                Vec3 holdPos = owner.getEyePosition().add(owner.getLookAngle().normalize().scale(4.2)).add(0, -0.4, 0);
+                Vec3 pull = holdPos.subtract(target.position());
+                target.setNoGravity(true);
+                target.setDeltaMovement(pull.scale(0.55));
+                target.hurtMarked = true;
+                if (tk.holdTicks % 4 == 0) {
+                    spawnParticleSafe(tk.level, PARTICLE_BLUE, target.getX(), target.getY() + 1.0, target.getZ(), 2, 0.3, 0.3, 0.3, 0.02);
+                }
+                if (tk.holdTicks >= 40) {
+                    throwTelekinesisTarget(owner, tk);
+                }
+            } else {
+                tk.throwTicks++;
+                BlockPos ahead = BlockPos.containing(target.position().add(tk.throwDir.scale(0.95)).add(0, 0.6, 0));
+                BlockState wallState = tk.level.getBlockState(ahead);
+                boolean hitWall = wallState.blocksMotion();
+                boolean hitOther = !tk.level.getEntitiesOfClass(LivingEntity.class,
+                        target.getBoundingBox().inflate(0.8), e -> e != owner && e != target && e.isAlive()).isEmpty();
+                if (hitWall || hitOther) {
+                    dealJujutsuDamage(tk.level, target, owner, 32.0F * tk.damageMultiplier, DMG_TYPE_BLUE, false);
+                    spawnShockwave(tk.level, target.position().add(0, 1.0, 0), PARTICLE_BLUE, 0.5, 4.2, 6);
+                    if (hitWall) {
+                        spawnParticleSafe(tk.level, new BlockParticleOption(ParticleTypes.BLOCK, wallState),
+                                ahead.getX() + 0.5, ahead.getY() + 0.5, ahead.getZ() + 0.5, 8, 0.4, 0.5, 0.4, 0.15);
+                    }
+                    tk.level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                            SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.1F, 0.95F);
+                    ACTIVE_TELEKINESIS.remove(ownerId);
+                } else if (tk.throwTicks >= 18) {
+                    ACTIVE_TELEKINESIS.remove(ownerId);
+                }
+            }
+        }
+    }
+
+    private static void tickHitstops() {
+        if (ACTIVE_HITSTOPS.isEmpty()) {
+            return;
+        }
+        for (HitstopTask hs : ACTIVE_HITSTOPS) {
+            hs.ticksLeft--;
+            AABB box = new AABB(hs.center.x - hs.radius, hs.center.y - hs.radius * 0.6, hs.center.z - hs.radius,
+                    hs.center.x + hs.radius, hs.center.y + hs.radius * 0.6, hs.center.z + hs.radius);
+            for (LivingEntity e : hs.level.getEntitiesOfClass(LivingEntity.class, box,
+                    ent -> ent.isAlive() && !ent.getUUID().equals(hs.attackerId) && !(ent instanceof Player))) {
+                e.setDeltaMovement(Vec3.ZERO);
+                e.hurtMarked = true;
+                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 10, 127, false, false));
+            }
+            if (hs.ticksLeft <= 0) {
+                ACTIVE_HITSTOPS.remove(hs);
+            }
+        }
+    }
+
+    private static void tickShockwaves() {
+        if (ACTIVE_SHOCKWAVES.isEmpty()) {
+            return;
+        }
+        for (ShockwaveRing ring : ACTIVE_SHOCKWAVES) {
+            ring.age++;
+            if (ring.age > ring.duration) {
+                ACTIVE_SHOCKWAVES.remove(ring);
+                continue;
+            }
+            if (ring.age % 2 != 0) {
+                continue;
+            }
+            double t = ring.age / (double) ring.duration;
+            double currentRadius = ring.startRadius + (ring.endRadius - ring.startRadius) * t;
+            int points = Math.max(4, Math.min(10, (int) (currentRadius * 1.4)));
+            drawHorizontalRing(ring.level, ring.particle, ring.center, currentRadius, points);
+        }
+    }
+
+    private static void tickBarrages(MinecraftServer server) {
+        if (ACTIVE_BARRAGES.isEmpty()) {
+            return;
+        }
+        for (BarrageTask task : ACTIVE_BARRAGES) {
+            task.ticks++;
+            if (task.ticks % 5 != 0) {
+                continue;
+            }
+            ServerPlayer player = server.getPlayerList().getPlayer(task.playerId);
+            Entity rawTarget = task.level.getEntity(task.targetId);
+            if (player == null || !(rawTarget instanceof LivingEntity target) || !target.isAlive()) {
+                ACTIVE_BARRAGES.remove(task);
+                continue;
+            }
+
+            task.step++;
+            double ang = task.step * 2.1;
+            Vec3 oldPos = player.position().add(0, 1.0, 0);
+            Vec3 newPos = target.position().add(Math.cos(ang) * 1.9, 0.2, Math.sin(ang) * 1.9);
+            drawParticleBeam(task.level, PARTICLE_BLUE, oldPos, newPos.add(0, 1.0, 0), 8);
+            player.teleportTo(newPos.x, newPos.y, newPos.z);
+            player.fallDistance = 0.0F;
+
+            if (task.step < 4) {
+                dealJujutsuDamage(task.level, target, player, 11.0F * task.damageMultiplier, DMG_TYPE_MELEE, false);
+                target.setDeltaMovement(0, 0.28, 0);
+                target.hurtMarked = true;
+                spawnParticleSafe(task.level, PARTICLE_BLUE, target.getX(), target.getY() + 1.0, target.getZ(), 6, 0.4, 0.5, 0.4, 0.06);
+                task.level.playSound(null, target.getX(), target.getY(), target.getZ(),
+                        SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 1.35F);
+            } else {
+                dealJujutsuDamage(task.level, target, player, 28.0F * task.damageMultiplier, DMG_TYPE_MELEE, false);
+                Vec3 knock = target.position().subtract(player.position());
+                Vec3 dir = knock.lengthSqr() > 0.001 ? knock.normalize() : new Vec3(0, 1, 0);
+                target.setDeltaMovement(dir.x * 2.4, 0.85, dir.z * 2.4);
+                target.hurtMarked = true;
+                triggerBlackFlashVisuals(player, target);
+                ACTIVE_BARRAGES.remove(task);
+            }
+        }
+    }
+
+    /**
+     * Dựng Lãnh Địa theo đợt mượt & Tranh Chấp Lãnh Địa tương tác (Sukuna ép xuống, Gojo đánh/Niệm Chú để thắng!).
+     */
+    private static void tickDomains(MinecraftServer server) {
+        if (ACTIVE_DOMAINS.isEmpty()) {
+            return;
+        }
+        for (UUID ownerId : new ArrayList<>(ACTIVE_DOMAINS.keySet())) {
+            DomainInstance domain = ACTIVE_DOMAINS.get(ownerId);
+            if (domain == null) {
+                continue;
+            }
+            long time = domain.level.getGameTime();
+            ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
+            if (time >= domain.expireTick) {
+                closeDomainSmooth(ownerId);
+                if (owner != null) {
+                    applyCtBurnout(owner);
+                    owner.sendSystemMessage(Component.literal("§d[Lãnh Địa] §7Vô Lượng Không Xứ kết thúc, địa hình đang khôi phục nguyên vẹn."));
+                    syncHudToClient(owner, FLASH_NONE, 0);
+                }
+                continue;
+            }
+
+            int budget = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 64 : 110;
+            int placed = 0;
+            while (!domain.buildQueue.isEmpty() && placed < budget) {
+                BlockPos pos = domain.buildQueue.poll();
+                BlockState original = domain.level.getBlockState(pos);
+                if (original.is(Blocks.BEDROCK) || domain.level.getBlockEntity(pos) != null) {
+                    continue;
+                }
+                boolean isFloor = (pos.getY() == domain.center.getY() - 1);
+                if (isFloor && !original.isAir() && !original.is(Blocks.WATER)) {
+                    continue;
+                }
+                domain.savedBlocks.put(pos, original);
+                boolean isApex = pos.getX() == domain.center.getX() && pos.getZ() == domain.center.getZ()
+                        && pos.getY() >= domain.center.getY() + domain.radius - 1;
+                BlockState voidBlock;
+                if (isFloor) {
+                    voidBlock = Blocks.BLACK_CONCRETE.defaultBlockState();
+                } else if (isApex) {
+                    voidBlock = Blocks.SEA_LANTERN.defaultBlockState();
+                } else if (domain.isBasketball) {
+                    voidBlock = (RANDOM.nextInt(100) < 35)
+                            ? Blocks.CRYING_OBSIDIAN.defaultBlockState()
+                            : Blocks.OBSIDIAN.defaultBlockState();
+                } else {
+                    int roll = RANDOM.nextInt(100);
+                    if (roll < 12) voidBlock = Blocks.AMETHYST_BLOCK.defaultBlockState();
+                    else if (roll < 28) voidBlock = Blocks.CRYING_OBSIDIAN.defaultBlockState();
+                    else voidBlock = Blocks.BLACK_CONCRETE.defaultBlockState();
+                }
+                domain.level.setBlock(pos, voidBlock, DOMAIN_BLOCK_FLAGS);
+                placed++;
+            }
+
+            // Tranh Chấp Lãnh Địa tương tác: Basketball Domain giảm 50% áp lực từ Sukuna!
+            BossShrineDomain rival = findRivalShrine(domain);
+            if (rival != null && time % 15 == 0) {
+                int drain = domain.isBasketball ? 2 : (4 + RANDOM.nextInt(3));
+                domain.clashAdvantage = Math.max(-100, domain.clashAdvantage - drain);
+                Vec3 mid = Vec3.atCenterOf(domain.center).add(Vec3.atCenterOf(rival.center)).scale(0.5).add(0, 1.5, 0);
+                spawnShockwave(domain.level, mid, PARTICLE_PURPLE, 0.8, 5.5, 5);
+                spawnShockwave(domain.level, mid, PARTICLE_SUKUNA, 0.8, 5.5, 5);
+                resolveDomainClashOutcome(domain, rival, owner);
+            }
+
+            if (time % 5 == 0) {
+                Vec3 holeCenter = Vec3.atCenterOf(domain.center).add(0, domain.radius - 4.2, 0);
+                double spin = time * 0.14;
+                int pts = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 6 : 10;
+                for (int i = 0; i < pts; i++) {
+                    double a = spin + i * (Math.PI * 2.0 / pts);
+                    spawnParticleSafe(domain.level, PARTICLE_VOID_WHITE,
+                            holeCenter.x + Math.cos(a) * 3.4, holeCenter.y + Math.sin(a) * 0.85, holeCenter.z + Math.sin(a) * 3.4,
+                            1, 0, 0, 0, 0);
+                }
+                spawnParticleSafe(domain.level, ParticleTypes.END_ROD,
+                        domain.center.getX() + 0.5, domain.center.getY() + 4.5, domain.center.getZ() + 0.5,
+                        3, 5.0, 2.5, 5.0, 0.01);
+            }
+
+            if (time % 6 == 0) {
+                AABB area = new AABB(domain.center).inflate(domain.radius - 0.5);
+                for (LivingEntity entity : domain.level.getEntitiesOfClass(LivingEntity.class, area,
+                        e -> !e.getUUID().equals(ownerId) && e.isAlive())) {
+                    // Trong lúc Tranh Chấp Lãnh Địa, Sukuna không bị đóng băng để đánh tay đôi kịch tính!
+                    boolean isClashingSukuna = rival != null && entity.getUUID().equals(rival.bossId);
+                    if (!isClashingSukuna) {
+                        entity.setDeltaMovement(Vec3.ZERO);
+                        entity.hurtMarked = true;
+                        entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 10, false, false));
+                        entity.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
+                        entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 30, 10, false, false));
+                    }
+                    if (time % 18 == 0 && !isClashingSukuna) {
+                        dealJujutsuDamage(domain.level, entity, owner, 7.5F * DAMAGE_SCALE, DMG_TYPE_PURPLE, true);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void tickBossShrines(MinecraftServer server) {
+        if (ACTIVE_BOSS_SHRINES.isEmpty()) {
+            return;
+        }
+        for (UUID bossId : new ArrayList<>(ACTIVE_BOSS_SHRINES.keySet())) {
+            BossShrineDomain shrine = ACTIVE_BOSS_SHRINES.get(bossId);
+            if (shrine == null) continue;
+            long now = shrine.level.getGameTime();
+            Entity boss = shrine.level.getEntity(bossId);
+            if (now >= shrine.expireTick || boss == null || !boss.isAlive()) {
+                ACTIVE_BOSS_SHRINES.remove(bossId);
+                continue;
+            }
+            if (now % 6 == 0) {
+                drawHorizontalRing(shrine.level, PARTICLE_SUKUNA, Vec3.atCenterOf(shrine.center).add(0, 0.4, 0), shrine.radius, 18);
+                spawnParticleSafe(shrine.level, ParticleTypes.SWEEP_ATTACK,
+                        shrine.center.getX() + (RANDOM.nextDouble() - 0.5) * 14.0,
+                        shrine.center.getY() + 1.0 + RANDOM.nextDouble() * 3.0,
+                        shrine.center.getZ() + (RANDOM.nextDouble() - 0.5) * 14.0,
+                        2, 0.5, 0.5, 0.5, 0);
+            }
+            if (now % 16 == 0) {
+                AABB area = new AABB(shrine.center).inflate(shrine.radius);
+                for (ServerPlayer sp : shrine.level.getEntitiesOfClass(ServerPlayer.class, area, p -> !p.isCreative() && !p.isSpectator())) {
+                    boolean protectedByDomain = ACTIVE_DOMAINS.containsKey(sp.getUUID())
+                            || SIMPLE_DOMAIN_UNTIL.getOrDefault(sp.getUUID(), 0L) > now;
+                    if (!protectedByDomain) {
+                        sp.hurt(shrine.level.damageSources().magic(), 5.5F);
+                        shrine.level.playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.9F, 0.7F);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void tickDomainRestores() {
+        if (RESTORING_DOMAINS.isEmpty()) {
+            return;
+        }
+        int budget = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 64 : 110;
+        for (DomainRestoreJob job : RESTORING_DOMAINS) {
+            if (job.step(budget)) {
+                RESTORING_DOMAINS.remove(job);
+            }
+        }
+    }
+
+    // ========================================================================
+    // 10 BOSS ĐẶC CẤP, ĐẠI CHIẾN SHINJUKU 3v1 & ĐẤU TRƯỜNG 1v1 (/gojo duel)
+    // ========================================================================
+
+    private enum CurseType {
+        FLY_HEAD("fly_head", "§5Oán Linh Cấp 3 (Cursed Fly)", false, 30.0, 5.0, 24, BossEvent.BossBarColor.PURPLE, PARTICLE_PURPLE),
+        FINGER_BEARER("finger_bearer", "§c§lChú Linh Ngón Tay (Cấp 1)", false, 90.0, 8.0, 50, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
+        JOGO("jogo", "§6§l🔥 BOSS ĐẶC CẤP: JOGO (Hỏa Diệm)", true, 280.0, 10.0, 140, BossEvent.BossBarColor.YELLOW, PARTICLE_RED),
+        HANAMI("hanami", "§2§l🌿 BOSS ĐẶC CẤP: HANAMI (Rừng Rậm)", true, 320.0, 11.0, 145, BossEvent.BossBarColor.GREEN, PARTICLE_RCT),
+        MAHITO("mahito", "§5§l👁 BOSS ĐẶC CẤP: MAHITO (Vô Vi)", true, 300.0, 11.0, 155, BossEvent.BossBarColor.PURPLE, PARTICLE_PURPLE),
+        TOJI("toji", "§8§l🗡 BOSS ĐẶC CẤP: TOJI FUSHIGURO", true, 360.0, 13.0, 190, BossEvent.BossBarColor.WHITE, PARTICLE_INFINITY),
+        URAUME("uraume", "§b§l❄ BOSS ĐẶC CẤP: URAUME (Băng Ngưng)", true, 340.0, 12.0, 200, BossEvent.BossBarColor.BLUE, PARTICLE_FROST),
+        KENJAKU("kenjaku", "§5§l🧠 BOSS ĐẶC CẤP: KENJAKU (Trọng Lực)", true, 420.0, 13.0, 260, BossEvent.BossBarColor.PURPLE, PARTICLE_GRAVITY),
+        AGITO("agito", "§a§l⚡ HỢP THÚ NGẠC THỔ: AGITO", true, 360.0, 12.0, 240, BossEvent.BossBarColor.GREEN, PARTICLE_AGITO_HEAL),
+        MAHORAGA("mahoraga", "§6§l⚙ SIÊU BOSS: MAHORAGA (Thích Nghi)", true, 480.0, 14.0, 300, BossEvent.BossBarColor.YELLOW, PARTICLE_MAHORAGA_GOLD),
+        SUKUNA("sukuna", "§4§l☠ SIÊU BOSS: RYOMEN SUKUNA", true, 550.0, 15.0, 340, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
+        SUKUNA_HEIAN("sukuna_heian", "§4§l☠ VUA LỜI NGUYỀN: SUKUNA HEIAN (4 TAY)", true, 750.0, 18.0, 500, BossEvent.BossBarColor.RED, PARTICLE_VOW);
+
+        final String id;
+        final String displayName;
+        final boolean isBoss;
+        final double maxHp;
+        final double attackDamage;
+        final int xpReward;
+        final BossEvent.BossBarColor barColor;
+        final ParticleOptions auraParticle;
+
+        CurseType(String id, String displayName, boolean isBoss, double maxHp, double attackDamage,
+                  int xpReward, BossEvent.BossBarColor barColor, ParticleOptions auraParticle) {
+            this.id = id;
+            this.displayName = displayName;
+            this.isBoss = isBoss;
+            this.maxHp = maxHp;
+            this.attackDamage = attackDamage;
+            this.xpReward = xpReward;
+            this.barColor = barColor;
+            this.auraParticle = auraParticle;
+        }
+    }
+
+    private static CurseType findCurseById(String id) {
+        for (CurseType t : CurseType.values()) {
+            if (t.id.equals(id)) return t;
+        }
+        return null;
+    }
+
+    private static void tickCursedSpiritsAndSpawning(MinecraftServer server) {
+        long tick = server.overworld().getGameTime();
+
+        if (!ACTIVE_CURSES.isEmpty() && tick % 6 == 0) {
+            for (UUID id : new ArrayList<>(ACTIVE_CURSES.keySet())) {
+                BossTracker tracker = ACTIVE_CURSES.get(id);
+                if (tracker == null) continue;
+                Entity ent = tracker.level.getEntity(id);
+                if (!(ent instanceof Mob mob) || !mob.isAlive()) {
+                    if (tracker.bossBar != null) tracker.bossBar.removeAllPlayers();
+                    ACTIVE_BOSS_SHRINES.remove(id);
+                    ACTIVE_CURSES.remove(id);
+                    continue;
+                }
+
+                if (tracker.bossBar != null) {
+                    tracker.bossBar.setProgress(Math.max(0.0F, Math.min(1.0F, mob.getHealth() / mob.getMaxHealth())));
+                    for (ServerPlayer sp : tracker.level.players()) {
+                        if (sp.distanceToSqr(mob) <= 44.0 * 44.0) {
+                            tracker.bossBar.addPlayer(sp);
+                        } else {
+                            tracker.bossBar.removePlayer(sp);
+                        }
+                    }
+                }
+
+                // Boss đang bị Phá Giáp (Stagger / Guard Break) -> đóng băng 3s, bỏ qua tung chiêu
+                if (tracker.staggeredUntil > tick) {
+                    mob.setDeltaMovement(Vec3.ZERO);
+                    mob.hurtMarked = true;
+                    if (tick % 12 == 0) {
+                        spawnParticleSafe(tracker.level, PARTICLE_MAHORAGA_GOLD, mob.getX(), mob.getY() + 2.4, mob.getZ(), 2, 0.35, 0.1, 0.35, 0.02);
+                    }
+                    continue;
+                }
+
+                if (tracker.type == CurseType.MAHORAGA) {
+                    double spin = tick * 0.18;
+                    Vec3 halo = mob.position().add(0, 2.75, 0);
+                    int pts = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 3 : 6;
+                    for (int i = 0; i < pts; i++) {
+                        double a = spin + i * (Math.PI * 2.0 / pts);
+                        spawnParticleSafe(tracker.level, PARTICLE_MAHORAGA_GOLD,
+                                halo.x + Math.cos(a) * 1.15, halo.y, halo.z + Math.sin(a) * 1.15,
+                                1, 0, 0, 0, 0);
+                    }
+                } else if (tick % 12 == 0) {
+                    spawnParticleSafe(tracker.level, tracker.type.auraParticle,
+                            mob.getX(), mob.getY() + 1.1, mob.getZ(), tracker.type.isBoss ? 2 : 1, 0.4, 0.55, 0.4, 0.02);
+                }
+
+                if (isSukunaType(tracker.type) && !tracker.phase2 && mob.getHealth() <= mob.getMaxHealth() * 0.50F) {
+                    tracker.phase2 = true;
+                    boolean heian = tracker.type == CurseType.SUKUNA_HEIAN;
+                    mob.heal(heian ? 70.0F : 45.0F);
+                    mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, 2, false, false));
+                    spawnShockwave(tracker.level, mob.position().add(0, 1.0, 0), heian ? PARTICLE_VOW : PARTICLE_SUKUNA, 0.8, 9.5, 8);
+                    tracker.level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.4F, heian ? 0.55F : 0.7F);
+                    if (BOSS_DOMAIN_ENABLED) {
+                        ACTIVE_BOSS_SHRINES.put(mob.getUUID(), new BossShrineDomain(tracker.level, mob.getUUID(), mob.blockPosition(), heian ? 14.0 : 12.0, tick + (heian ? 320L : 260L)));
+                    }
+                    for (ServerPlayer sp : tracker.level.players()) {
+                        if (sp.distanceToSqr(mob) <= 36.0 * 36.0) {
+                            sendTitle(sp, heian ? "§4§l☠ PHỤC MA NGỰ TRÙ TỬ: HEIAN ☠" : "§4§l☠ PHỤC MA NGỰ TRÙ TỬ ☠",
+                                    "§cMở Lãnh Địa Thu Nhỏ [G] + Đánh/Niệm Chú [V] để Tranh Chấp!", 5, 48, 12);
+                            syncHudToClient(sp, FLASH_CLASH, 22);
+                        }
+                    }
+                }
+
+                if (tick >= tracker.nextSkillTick) {
+                    LivingEntity target = mob.getTarget();
+                    if (target == null) {
+                        Player nearest = tracker.level.getNearestPlayer(mob, 26.0);
+                        if (nearest != null && !nearest.isCreative() && !nearest.isSpectator()) {
+                            mob.setTarget(nearest);
+                            target = nearest;
+                        }
+                    }
+                    if (target != null && target.isAlive() && target.distanceTo(mob) <= 24.0) {
+                        executeCurseSkill(tracker.level, mob, target, tracker);
+                        tracker.nextSkillTick = tick + (isSukunaType(tracker.type) || tracker.type == CurseType.TOJI ? 60L : 82L);
+                    } else {
+                        tracker.nextSkillTick = tick + 30L;
+                    }
+                }
+            }
+        }
+
+        int maxCurses = (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 4 : 7;
+        if (NATURAL_CURSE_SPAWN && tick % 800 == 0 && ACTIVE_CURSES.size() < maxCurses) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.isCreative() || player.isSpectator()) continue;
+                ServerLevel level = player.serverLevel();
+                if (!level.isNight() && RANDOM.nextDouble() > 0.30) continue;
+
+                long nearbyCurses = ACTIVE_CURSES.values().stream()
+                        .filter(t -> t.level == level)
+                        .map(t -> t.level.getEntity(t.entityId))
+                        .filter(e -> e != null && e.isAlive() && e.distanceToSqr(player) < 45.0 * 45.0)
+                        .count();
+                if (nearbyCurses >= 2) continue;
+
+                int roll = RANDOM.nextInt(100);
+                CurseType spawnType;
+                if (roll < 42) spawnType = CurseType.FLY_HEAD;
+                else if (roll < 76) spawnType = CurseType.FINGER_BEARER;
+                else {
+                    CurseType[] bosses = {CurseType.JOGO, CurseType.HANAMI, CurseType.MAHITO, CurseType.TOJI, CurseType.URAUME, CurseType.KENJAKU, CurseType.MAHORAGA, CurseType.SUKUNA};
+                    spawnType = bosses[RANDOM.nextInt(bosses.length)];
+                }
+                spawnCurse(level, player, spawnType, false);
+                break;
+            }
+        }
+    }
+
+    private static void executeCurseSkill(ServerLevel level, Mob mob, LivingEntity target, BossTracker tracker) {
+        Vec3 from = mob.getEyePosition();
+        Vec3 dir = target.getEyePosition().subtract(from).normalize();
+
+        switch (tracker.type) {
+            case FINGER_BEARER -> {
+                SmallFireball ball = new SmallFireball(level, mob, dir.x * 1.1, dir.y * 1.1, dir.z * 1.1);
+                ball.setPos(from.x + dir.x, from.y, from.z + dir.z);
+                level.addFreshEntity(ball);
+                spawnParticleSafe(level, PARTICLE_SUKUNA, from.x, from.y, from.z, 5, 0.25, 0.25, 0.25, 0.03);
+            }
+            case JOGO -> {
+                for (int i = -1; i <= 1; i++) {
+                    Vec3 spread = dir.yRot(i * 0.22F);
+                    SmallFireball fb = new SmallFireball(level, mob, spread.x * 1.25, spread.y * 1.25, spread.z * 1.25);
+                    fb.setPos(from.x + spread.x, from.y, from.z + spread.z);
+                    level.addFreshEntity(fb);
+                }
+                spawnShockwave(level, mob.position().add(0, 0.8, 0), PARTICLE_RED, 0.8, 5.2, 8);
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.2F, 0.7F);
+            }
+            case HANAMI -> {
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+                target.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
+                mob.heal(7.0F);
+                drawHorizontalRing(level, PARTICLE_RCT, target.position().add(0, 0.3, 0), 1.6, 10);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.WITHER_SHOOT, SoundSource.HOSTILE, 0.9F, 0.8F);
+            }
+            case MAHITO -> {
+                Vec3 blink = target.position().subtract(target.getLookAngle().normalize().scale(2.8));
+                drawParticleBeam(level, PARTICLE_PURPLE, mob.position().add(0, 1.0, 0), blink.add(0, 1.0, 0), 8);
+                mob.teleportTo(blink.x, target.getY(), blink.z);
+                target.addEffect(new MobEffectInstance(MobEffects.WITHER, 65, 1));
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0F, 1.2F);
+            }
+            case TOJI -> {
+                Vec3 dash = target.position().subtract(mob.position());
+                Vec3 d = dash.lengthSqr() > 0.001 ? dash.normalize() : new Vec3(1, 0, 0);
+                drawParticleBeam(level, PARTICLE_INFINITY, mob.position().add(0, 1.0, 0), target.position().add(0, 1.0, 0), 8);
+                mob.setDeltaMovement(d.x * 1.9, 0.42, d.z * 1.9);
+                mob.hurtMarked = true;
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.25F, 1.6F);
+            }
+            case MAHORAGA -> {
+                mob.heal(8.0F);
+                spawnShockwave(level, mob.position().add(0, 1.0, 0), PARTICLE_MAHORAGA_GOLD, 0.8, 6.2, 8);
+                if (target.distanceTo(mob) <= 7.0) {
+                    target.hurt(level.damageSources().mobAttack(mob), 11.0F);
+                    Vec3 kb = target.position().subtract(mob.position()).normalize();
+                    target.setDeltaMovement(kb.x * 1.8, 0.65, kb.z * 1.8);
+                    target.hurtMarked = true;
+                }
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 1.2F, 0.8F);
+            }
+            case URAUME -> {
+                spawnShockwave(level, mob.position().add(0, 0.8, 0), PARTICLE_FROST, 0.6, 8.5, 7);
+                AABB frostBox = mob.getBoundingBox().inflate(9.5);
+                for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, frostBox, e -> e != mob && e.isAlive() && !ACTIVE_CURSES.containsKey(e.getUUID()))) {
+                    victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 90, 3));
+                    victim.setTicksFrozen(Math.min(200, victim.getTicksFrozen() + 100));
+                    victim.hurt(level.damageSources().magic(), 9.0F);
+                }
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.3F, 1.6F);
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.PLAYER_HURT_FREEZE, SoundSource.HOSTILE, 1.1F, 0.85F);
+            }
+            case KENJAKU -> {
+                spawnShockwave(level, target.position().add(0, 0.4, 0), PARTICLE_GRAVITY, 4.5, 0.5, 7);
+                if (target instanceof ServerPlayer sp) {
+                    GRAVITY_LOCK_UNTIL.put(sp.getUUID(), level.getGameTime() + 60L); // Khóa bay 3s!
+                    setInfinityFlight(sp, false);
+                    sp.setDeltaMovement(0, -1.35, 0);
+                    sp.hurtMarked = true;
+                    sp.displayClientMessage(Component.literal("§5§l[KENJAKU] §dTrọng Lực đè nặng — Khóa bay Vô Hạ Hạn trong 3 giây!"), true);
+                }
+                target.hurt(level.damageSources().magic(), 8.0F);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.9F, 0.6F);
+                // Triệu hồi tối đa 2 Oán Linh (giới hạn tổng 4 còn sống)
+                tracker.summons.removeIf(uid -> {
+                    Entity s = level.getEntity(uid);
+                    return s == null || !s.isAlive();
+                });
+                if (tracker.summons.size() < 4 && target instanceof ServerPlayer sp) {
+                    int spawnCount = Math.min(2, 4 - tracker.summons.size());
+                    for (int i = 0; i < spawnCount; i++) {
+                        UUID sid = spawnCurse(level, sp, CurseType.FLY_HEAD, false);
+                        if (sid != null) tracker.summons.add(sid);
+                    }
+                }
+            }
+            case AGITO -> {
+                mob.heal(15.0F);
+                spawnShockwave(level, mob.position().add(0, 1.1, 0), PARTICLE_AGITO_HEAL, 0.5, 6.0, 6);
+                for (BossTracker ally : ACTIVE_CURSES.values()) {
+                    if (ally.entityId.equals(mob.getUUID()) || !ally.type.isBoss) continue;
+                    Entity ae = ally.level.getEntity(ally.entityId);
+                    if (ae instanceof LivingEntity ale && ale.isAlive() && ale.distanceToSqr(mob) <= 22.0 * 22.0) {
+                        ale.heal(25.0F);
+                        drawParticleBeam(level, PARTICLE_AGITO_HEAL, mob.position().add(0, 1.4, 0), ale.position().add(0, 1.4, 0), 7);
+                    }
+                }
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.HOSTILE, 1.1F, 1.4F);
+            }
+            case SUKUNA -> {
+                drawParticleBeam(level, PARTICLE_SUKUNA, from, target.getEyePosition(), 8);
+                spawnParticleSafe(level, ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 2, 0.5, 0.5, 0.5, 0);
+                if (tracker.phase2) {
+                    boolean blocked = target instanceof ServerPlayer sp
+                            && SIMPLE_DOMAIN_UNTIL.getOrDefault(sp.getUUID(), 0L) > level.getGameTime();
+                    if (!blocked) {
+                        target.hurt(level.damageSources().magic(), 13.0F);
+                        if (target instanceof ServerPlayer sp) {
+                            pushDomainClash(sp, -15, "Trúng Trảm Kích Thế Giới!");
+                        }
+                    }
+                    spawnShockwave(level, target.position().add(0, 1.0, 0), PARTICLE_BLACK_FLASH_CORE, 0.6, 5.0, 6);
+                } else {
+                    target.hurt(level.damageSources().mobAttack(mob), 11.0F);
+                }
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.3F, 0.65F);
+            }
+            case SUKUNA_HEIAN -> {
+                drawParticleBeam(level, PARTICLE_VOW, from, target.getEyePosition(), 8);
+                spawnParticleSafe(level, ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0, target.getZ(), 2, 0.6, 0.6, 0.6, 0);
+                if (RANDOM.nextBoolean()) {
+                    // Fuga — Khai Hỏa Tiễn!
+                    for (int i = -1; i <= 1; i++) {
+                        Vec3 spread = dir.yRot(i * 0.16F);
+                        SmallFireball fuga = new SmallFireball(level, mob, spread.x * 1.45, spread.y * 1.45, spread.z * 1.45);
+                        fuga.setPos(from.x + spread.x, from.y, from.z + spread.z);
+                        level.addFreshEntity(fuga);
+                    }
+                    spawnShockwave(level, mob.position().add(0, 1.0, 0), PARTICLE_RED, 0.7, 7.0, 6);
+                    level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.HOSTILE, 1.3F, 0.55F);
+                } else {
+                    // World Cutting Slash
+                    boolean blocked = target instanceof ServerPlayer sp
+                            && SIMPLE_DOMAIN_UNTIL.getOrDefault(sp.getUUID(), 0L) > level.getGameTime();
+                    if (!blocked) {
+                        target.hurt(level.damageSources().magic(), 17.0F);
+                        if (target instanceof ServerPlayer sp) {
+                            pushDomainClash(sp, -20, "Heian Trảm Kích!");
+                        }
+                    }
+                    spawnShockwave(level, target.position().add(0, 1.0, 0), PARTICLE_BLACK_FLASH_CORE, 0.6, 6.2, 6);
+                    level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.0F, 0.7F);
+                }
+            }
+            default -> { }
+        }
+    }
+
+    private static void startShibuyaRaid(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        if (ACTIVE_RAIDS.containsKey(uuid)) {
+            player.sendSystemMessage(Component.literal("§e[Raid] Bạn đang trong một trận Đột Kích rồi!"));
+            return;
+        }
+        ServerBossEvent bar = new ServerBossEvent(
+                Component.literal("§5§l⚔ SỰ KIỆN SHIBUYA — ĐỢT 1/3 ⚔"),
+                BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.NOTCHED_6
+        );
+        bar.addPlayer(player);
+        ShibuyaRaid raid = new ShibuyaRaid(player.serverLevel(), uuid, bar, false);
+        ACTIVE_RAIDS.put(uuid, raid);
+        spawnShibuyaWave(player, raid, 1);
+    }
+
+    private static void startShinjukuRaid(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        if (ACTIVE_RAIDS.containsKey(uuid)) {
+            player.sendSystemMessage(Component.literal("§e[Shinjuku] Bạn đang trong một trận Đột Kích rồi!"));
+            return;
+        }
+        ServerBossEvent bar = new ServerBossEvent(
+                Component.literal("§4§l☠ ĐẠI CHIẾN SHINJUKU 3v1 — SUKUNA • MAHORAGA • AGITO ☠"),
+                BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10
+        );
+        bar.addPlayer(player);
+        ShibuyaRaid raid = new ShibuyaRaid(player.serverLevel(), uuid, bar, true);
+        raid.waveEntities.clear();
+        ServerLevel level = player.serverLevel();
+        for (CurseType t : new CurseType[]{CurseType.SUKUNA, CurseType.MAHORAGA, CurseType.AGITO}) {
+            UUID sid = spawnCurse(level, player, t, false);
+            if (sid != null) raid.waveEntities.add(sid);
+        }
+        ACTIVE_RAIDS.put(uuid, raid);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.RAID_HORN.get(), SoundSource.PLAYERS, 1.4F, 0.85F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2F, 0.9F);
+        syncHudToClient(player, FLASH_CLASH, 28, CUTSCENE_SHINJUKU, 66);
+        sendTitle(player, "§4§l☠ ĐẠI CHIẾN SHINJUKU 3v1 ☠", "§eHạ §aAgito §etrước để ngắt hồi máu cho Sukuna & Mahoraga!", 6, 58, 15);
+    }
+
+    private static void spawnShibuyaWave(ServerPlayer player, ShibuyaRaid raid, int wave) {
+        raid.wave = wave;
+        raid.waveEntities.clear();
+        ServerLevel level = player.serverLevel();
+        CurseType[] lineup = switch (wave) {
+            case 1 -> new CurseType[]{CurseType.FLY_HEAD, CurseType.FLY_HEAD, CurseType.FINGER_BEARER};
+            case 2 -> new CurseType[]{CurseType.JOGO, CurseType.HANAMI};
+            default -> new CurseType[]{CurseType.TOJI, CurseType.MAHORAGA};
+        };
+        for (CurseType t : lineup) {
+            UUID spawnedId = spawnCurse(level, player, t, false);
+            if (spawnedId != null) {
+                raid.waveEntities.add(spawnedId);
+            }
+        }
+        raid.bar.setName(Component.literal("§5§l⚔ SỰ KIỆN SHIBUYA — ĐỢT " + wave + "/3 ⚔"));
+        raid.bar.setProgress(1.0F);
+        sendTitle(player, "§5§l⚔ SHIBUYA ĐỢT " + wave + "/3 ⚔", "§fThanh tẩy toàn bộ Chú Linh để qua đợt tiếp theo!", 5, 42, 12);
+    }
+
+    private static void tickShibuyaRaids(MinecraftServer server) {
+        if (ACTIVE_RAIDS.isEmpty()) {
+            return;
+        }
+        long tick = server.overworld().getGameTime();
+        if (tick % 20 != 0) {
+            return;
+        }
+        for (UUID ownerId : new ArrayList<>(ACTIVE_RAIDS.keySet())) {
+            ShibuyaRaid raid = ACTIVE_RAIDS.get(ownerId);
+            if (raid == null) continue;
+            ServerPlayer player = server.getPlayerList().getPlayer(ownerId);
+            if (player == null || !player.isAlive()) {
+                raid.bar.removeAllPlayers();
+                ACTIVE_RAIDS.remove(ownerId);
+                continue;
+            }
+            int alive = 0;
+            for (UUID eid : raid.waveEntities) {
+                Entity e = raid.level.getEntity(eid);
+                if (e != null && e.isAlive()) {
+                    alive++;
+                }
+            }
+            raid.bar.setProgress(Math.max(0.0F, alive / (float) Math.max(1, raid.waveEntities.size())));
+            if (alive == 0) {
+                if (raid.isShinjuku) {
+                    raid.bar.removeAllPlayers();
+                    ACTIVE_RAIDS.remove(ownerId);
+                    addSurvivalMasteryXp(player, 500);
+                    ItemStack chests = new ItemStack(REG_CURSED_CHEST.get(), 2);
+                    ItemStack fingers = new ItemStack(REG_SUKUNA_FINGER.get(), 3);
+                    if (!player.getInventory().add(chests)) player.drop(chests, false);
+                    if (!player.getInventory().add(fingers)) player.drop(fingers, false);
+                    completeQuest(player, QUEST_SHINJUKU, "Hoàn thành Đại chiến Shinjuku 3v1", 300, 1, 1);
+                    sendTitle(player, "§6§l✦ TOÀN THẮNG SHINJUKU! ✦", "§e+500 XP • 2 Rương Đặc Cấp & 3 Ngón Tay Sukuna!", 6, 60, 15);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.3F, 1.0F);
+                } else if (raid.wave < 3) {
+                    spawnShibuyaWave(player, raid, raid.wave + 1);
+                } else {
+                    raid.bar.removeAllPlayers();
+                    ACTIVE_RAIDS.remove(ownerId);
+                    addSurvivalMasteryXp(player, 300);
+                    player.getInventory().add(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
+                    player.getInventory().add(new ItemStack(REG_SUKUNA_FINGER.get(), 2));
+                    ItemStack chest = new ItemStack(REG_CURSED_CHEST.get(), 1);
+                    if (!player.getInventory().add(chest)) player.drop(chest, false);
+                    sendTitle(player, "§6§l✦ CHIẾN THẮNG SHIBUYA! ✦", "§e+300 XP • 1 Rương Đặc Cấp, 2 Ngón Tay & Táo Vàng!", 6, 55, 15);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
+                }
+            }
+        }
+    }
+
+    private static UUID spawnCurse(ServerLevel level, ServerPlayer nearPlayer, CurseType type, boolean exactInFront) {
+        double x;
+        double z;
+        if (exactInFront) {
+            Vec3 look = nearPlayer.getLookAngle().normalize();
+            x = nearPlayer.getX() + look.x * 9.0;
+            z = nearPlayer.getZ() + look.z * 9.0;
+        } else {
+            double ang = RANDOM.nextDouble() * Math.PI * 2.0;
+            double dist = 14.0 + RANDOM.nextDouble() * 9.0;
+            x = nearPlayer.getX() + Math.cos(ang) * dist;
+            z = nearPlayer.getZ() + Math.sin(ang) * dist;
+        }
+        int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
+        double y = exactInFront ? nearPlayer.getY() : Math.max(nearPlayer.getY() - 6.0, groundY + 0.2);
+
+        Mob mob = switch (type) {
+            case FLY_HEAD -> EntityType.STRAY.create(level);
+            case FINGER_BEARER, SUKUNA, SUKUNA_HEIAN, MAHORAGA -> EntityType.WITHER_SKELETON.create(level);
+            case JOGO -> EntityType.BLAZE.create(level);
+            case HANAMI -> EntityType.VINDICATOR.create(level);
+            case MAHITO, KENJAKU -> EntityType.EVOKER.create(level);
+            case TOJI -> EntityType.ZOMBIE.create(level);
+            case URAUME -> EntityType.STRAY.create(level);
+            case AGITO -> EntityType.IRON_GOLEM.create(level);
+        };
+        if (mob == null) return null;
+
+        mob.moveTo(x, y, z, nearPlayer.getYRot() + 180.0F, 0.0F);
+        mob.setCustomName(Component.literal(type.displayName));
+        mob.setCustomNameVisible(true);
+        mob.getPersistentData().putString(NBT_CURSE_TYPE, type.id);
+
+        AttributeInstance hpAttr = mob.getAttribute(Attributes.MAX_HEALTH);
+        if (hpAttr != null) hpAttr.setBaseValue(type.maxHp);
+        AttributeInstance atkAttr = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (atkAttr != null) atkAttr.setBaseValue(type.attackDamage);
+        AttributeInstance kbAttr = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+        if (kbAttr != null && type.isBoss) kbAttr.setBaseValue(type == CurseType.MAHORAGA ? 0.70 : 0.45);
+        mob.setHealth((float) type.maxHp);
+        mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 24000, 0, false, false));
+
+        switch (type) {
+            case FINGER_BEARER -> {
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x2A0918));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_SUKUNA_FINGER.get()));
+            }
+            case HANAMI -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xE8E2D0));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x264D28));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+            }
+            case MAHITO -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x7A9CC6));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x2A2342));
+            }
+            case TOJI -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x16181F));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x1B1F2A));
+                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0xD7D9DE));
+                // Toji cầm chính cây Thiên Nghịch Mâu có texture thật!
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_INVERTED_SPEAR.get()));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
+            }
+            case MAHORAGA -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF5F1E3));
+                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0x261B38));
+                mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(REG_MAHORAGA_WHEEL.get()));
+                ItemStack blade = new ItemStack(Items.GOLDEN_SWORD);
+                blade.enchant(Enchantments.SHARPNESS, 5);
+                mob.setItemSlot(EquipmentSlot.MAINHAND, blade);
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+            }
+            case SUKUNA -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xE88FA5));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF2EDE4));
+                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0x1A1114));
+                ItemStack blade = new ItemStack(Items.NETHERITE_SWORD);
+                blade.enchant(Enchantments.FIRE_ASPECT, 2);
+                mob.setItemSlot(EquipmentSlot.MAINHAND, blade);
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+            }
+            case SUKUNA_HEIAN -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xC82848));
+                mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0x14080E));
+                ItemStack blade = new ItemStack(Items.NETHERITE_SWORD);
+                blade.enchant(Enchantments.SHARPNESS, 5);
+                blade.enchant(Enchantments.FIRE_ASPECT, 2);
+                mob.setItemSlot(EquipmentSlot.MAINHAND, blade);
+                mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
+            }
+            case URAUME -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xF0F4F8));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x3A1A28));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BLUE_ICE));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+            }
+            case KENJAKU -> {
+                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x1E1828));
+                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x52367A));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_PRISON_REALM.get()));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+            }
+            case AGITO -> {
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+                mob.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 24000, 0, false, false));
+            }
+            default -> { }
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            mob.setDropChance(slot, 0.0F);
+        }
+
+        level.addFreshEntity(mob);
+        ServerBossEvent bossBar = type.isBoss
+                ? new ServerBossEvent(Component.literal(type.displayName), type.barColor, BossEvent.BossBarOverlay.NOTCHED_10)
+                : null;
+        ACTIVE_CURSES.put(mob.getUUID(), new BossTracker(level, mob.getUUID(), type, bossBar, level.getGameTime() + 45L));
+
+        spawnShockwave(level, new Vec3(x, y + 1.0, z), type.auraParticle, 0.6, type.isBoss ? 5.8 : 2.8, 8);
+        if (type.isBoss) {
+            level.playSound(null, x, y, z, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.9F, 1.05F);
+            sendTitle(nearPlayer, "§4§l⚠ CHÚ LINH ĐẶC CẤP ⚠", type.displayName + " §7vừa xuất hiện!", 5, 42, 15);
+        } else if (exactInFront) {
+            nearPlayer.sendSystemMessage(Component.literal("§5[Chú Linh] §fĐã triệu hồi " + type.displayName + "§f!"));
+        }
+        return mob.getUUID();
+    }
+
+    private static ItemStack createDyedArmor(Item item, int color) {
+        ItemStack stack = new ItemStack(item);
+        stack.getOrCreateTagElement("display").putInt("color", color);
+        return stack;
+    }
+
+    private static void dropCurseLoot(ServerLevel level, LivingEntity dead, CurseType type) {
+        if (type == CurseType.SUKUNA_HEIAN) {
+            dead.spawnAtLocation(new ItemStack(REG_CURSED_CHEST.get(), 2));
+            dead.spawnAtLocation(new ItemStack(Items.NETHER_STAR, 2));
+            dead.spawnAtLocation(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+            dead.spawnAtLocation(new ItemStack(Items.NETHERITE_INGOT, 3));
+        } else if (type == CurseType.SUKUNA) {
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 2));
+            dead.spawnAtLocation(new ItemStack(REG_CURSED_CHEST.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 6));
+            dead.spawnAtLocation(new ItemStack(Items.NETHERITE_SCRAP, 3));
+        } else if (type == CurseType.MAHORAGA) {
+            dead.spawnAtLocation(new ItemStack(REG_MAHORAGA_WHEEL.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 5));
+            dead.spawnAtLocation(new ItemStack(Items.NETHER_STAR, 1));
+        } else if (type == CurseType.TOJI) {
+            dead.spawnAtLocation(new ItemStack(REG_INVERTED_SPEAR.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 4));
+            dead.spawnAtLocation(new ItemStack(Items.GOLDEN_APPLE, 2));
+        } else if (type == CurseType.URAUME) {
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.BLUE_ICE, 16));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 4));
+        } else if (type == CurseType.KENJAKU) {
+            dead.spawnAtLocation(new ItemStack(REG_CURSED_CHEST.get(), 1));
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.AMETHYST_SHARD, 8));
+        } else if (type == CurseType.AGITO) {
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.GOLDEN_APPLE, 3));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 4));
+        } else if (type.isBoss) {
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 3));
+            dead.spawnAtLocation(new ItemStack(Items.GOLDEN_APPLE, 2));
+        } else if (type == CurseType.FINGER_BEARER) {
+            dead.spawnAtLocation(new ItemStack(REG_SUKUNA_FINGER.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.GOLD_INGOT, 3));
+        } else {
+            dead.spawnAtLocation(new ItemStack(Items.LAPIS_LAZULI, 2));
+        }
+    }
+
+    private static LivingEntity findTargetInSight(ServerLevel level, Player player, double maxDistance) {
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        AABB searchArea = player.getBoundingBox().expandTowards(look.scale(maxDistance)).inflate(2.5);
+
+        LivingEntity closest = null;
+        double bestDistance = maxDistance;
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, searchArea, e -> e != player && e.isAlive())) {
+            Vec3 toEntity = entity.getEyePosition().subtract(eyePos);
+            double dist = toEntity.length();
+            if (dist <= maxDistance && look.dot(toEntity.normalize()) > 0.90 && dist < bestDistance) {
+                bestDistance = dist;
+                closest = entity;
+            }
+        }
+        return closest;
+    }
+
+    // ========================================================================
+    // HÀM VẼ ĐỒ HỌA 3D TỐI ƯU
+    // ========================================================================
+
+    private static void spawnShockwave(ServerLevel level, Vec3 center, ParticleOptions particle,
+                                       double startRadius, double endRadius, int duration) {
+        int cap = (LAG_FIX.mode == LagFixEngine.Mode.POTATO || LAG_FIX.mode == LagFixEngine.Mode.ULTRA) ? 3 : 5;
+        if (ACTIVE_SHOCKWAVES.size() < cap) {
+            ACTIVE_SHOCKWAVES.add(new ShockwaveRing(level, center, particle, startRadius, endRadius, duration));
+        }
+    }
+
+    private static void drawHorizontalRing(ServerLevel level, ParticleOptions particle, Vec3 center, double radius, int points) {
+        int scaledPoints = Math.max(4, Math.min(10, (int) Math.round(points * LAG_FIX.getParticleMultiplier())));
+        for (int i = 0; i < scaledPoints; i++) {
+            double angle = (Math.PI * 2.0 * i) / scaledPoints;
+            spawnParticleSafe(level, particle,
+                    center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius,
+                    1, 0, 0, 0, 0);
+        }
+    }
+
+    private static void drawParticleBeam(ServerLevel level, ParticleOptions particle, Vec3 start, Vec3 end, int steps) {
+        int scaledSteps = Math.max(4, Math.min(10, (int) Math.round(steps * LAG_FIX.getParticleMultiplier())));
+        for (int i = 0; i <= scaledSteps; i++) {
+            double t = i / (double) scaledSteps;
+            spawnParticleSafe(level, particle,
+                    start.x + (end.x - start.x) * t,
+                    start.y + (end.y - start.y) * t,
+                    start.z + (end.z - start.z) * t,
+                    1, 0.03, 0.03, 0.03, 0.01);
+        }
+    }
+
+    private static void drawJaggedLightning(ServerLevel level, ParticleOptions core, ParticleOptions outer,
+                                            Vec3 start, Vec3 end, int segments) {
+        Vec3 prev = start;
+        for (int i = 1; i <= segments; i++) {
+            double t = i / (double) segments;
+            Vec3 next = (i == segments) ? end : new Vec3(
+                    start.x + (end.x - start.x) * t + (RANDOM.nextDouble() - 0.5) * 0.6,
+                    start.y + (end.y - start.y) * t + (RANDOM.nextDouble() - 0.5) * 0.6,
+                    start.z + (end.z - start.z) * t + (RANDOM.nextDouble() - 0.5) * 0.6
+            );
+            Vec3 mid = prev.add(next).scale(0.5);
+            spawnParticleSafe(level, core, mid.x, mid.y, mid.z, 1, 0.05, 0.05, 0.05, 0.01);
+            spawnParticleSafe(level, outer, next.x, next.y, next.z, 1, 0.06, 0.06, 0.06, 0.01);
+            prev = next;
+        }
+    }
+
+    private static <T extends ParticleOptions> void spawnParticleSafe(
+            ServerLevel level, T type, double x, double y, double z,
+            int baseCount, double dx, double dy, double dz, double speed) {
+        boolean anyNear = false;
+        for (ServerPlayer sp : level.players()) {
+            if (sp.distanceToSqr(x, y, z) <= 28.0 * 28.0) {
+                anyNear = true;
+                break;
+            }
+        }
+        if (!anyNear) {
+            return;
+        }
+        int scaled = Math.max(1, (int) Math.round(baseCount * LAG_FIX.getParticleMultiplier()));
+        int capped = Math.min(scaled, (LAG_FIX.mode == LagFixEngine.Mode.POTATO) ? 4 : 10);
+        if (!LAG_FIX.consumeParticleBudget(capped)) {
+            return;
+        }
+        level.sendParticles(type, x, y, z, capped, dx, dy, dz, speed);
+    }
+
+    // ========================================================================
+    // LỆNH ĐIỀU KHIỂN (/gojo kit, duel, boss, raid, ui, grief, lagfix, craft)
+    // ========================================================================
+
+    @SubscribeEvent
+    public void onRegisterCommands(RegisterCommandsEvent event) {
+        event.getDispatcher().register(
+                Commands.literal("gojo")
+                        .then(Commands.literal("kit")
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    // Bộ gọn 8 món vừa khít thanh Hotbar (các chiêu nhanh dùng R/V/C/G/X!)
+                                    giveIfMissing(p, createGojoBlindfold(), ITEM_BLINDFOLD_ID);
+                                    giveIfMissing(p, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
+                                    giveIfMissing(p, createGojoItem(SKILL_BARRAGE), SKILL_BARRAGE);
+                                    giveIfMissing(p, createGojoItem(SKILL_SIMPLE_DOMAIN), SKILL_SIMPLE_DOMAIN);
+                                    giveIfMissing(p, createGojoItem(SKILL_FALLING_BLOSSOM), SKILL_FALLING_BLOSSOM);
+                                    giveIfMissing(p, createGojoItem(SKILL_BINDING_VOW), SKILL_BINDING_VOW);
+                                    giveIfMissing(p, createGojoItem(SKILL_PRISON_REALM), SKILL_PRISON_REALM);
+                                    giveIfMissing(p, createGojoItem(SKILL_DOMAIN), SKILL_DOMAIN);
+                                    setCE(p, getMaxCE(p));
+                                    syncHudToClient(p, FLASH_INFINITY, 15);
+                                    p.sendSystemMessage(Component.literal("§b§l[Gojo v5.0.0] §aĐã nhận bộ chiến đấu gọn 8 ô! §7(Phím tắt: [R] Vô Hạ Hạn, [V] Niệm Chú, [C] RCT, [G] Đổi Chế Độ, [X] Tốc Biến | §e/gojo kit full §7đủ 19 món)"));
+                                    return 1;
+                                })
+                                .then(Commands.literal("full").executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    giveIfMissing(p, createGojoBlindfold(), ITEM_BLINDFOLD_ID);
+                                    giveIfMissing(p, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
+                                    giveIfMissing(p, createGojoItem(SKILL_INFINITY), SKILL_INFINITY);
+                                    giveIfMissing(p, createGojoItem(SKILL_SIX_EYES), SKILL_SIX_EYES);
+                                    giveIfMissing(p, createGojoItem(SKILL_BLUE), SKILL_BLUE);
+                                    giveIfMissing(p, createGojoItem(SKILL_RED), SKILL_RED);
+                                    giveIfMissing(p, createGojoItem(SKILL_PURPLE), SKILL_PURPLE);
+                                    giveIfMissing(p, createGojoItem(SKILL_BARRAGE), SKILL_BARRAGE);
+                                    giveIfMissing(p, createGojoItem(SKILL_SIMPLE_DOMAIN), SKILL_SIMPLE_DOMAIN);
+                                    giveIfMissing(p, createGojoItem(SKILL_FALLING_BLOSSOM), SKILL_FALLING_BLOSSOM);
+                                    giveIfMissing(p, createGojoItem(SKILL_RCT), SKILL_RCT);
+                                    giveIfMissing(p, createGojoItem(SKILL_CHANT), SKILL_CHANT);
+                                    giveIfMissing(p, createGojoItem(SKILL_BINDING_VOW), SKILL_BINDING_VOW);
+                                    giveIfMissing(p, createGojoItem(SKILL_PRISON_REALM), SKILL_PRISON_REALM);
+                                    giveIfMissing(p, createGojoItem(SKILL_DOMAIN), SKILL_DOMAIN);
+                                    p.getInventory().add(new ItemStack(REG_INVERTED_SPEAR.get()));
+                                    p.getInventory().add(new ItemStack(REG_MAHORAGA_WHEEL.get()));
+                                    p.getInventory().add(new ItemStack(REG_SUKUNA_FINGER.get(), 3));
+                                    p.getInventory().add(new ItemStack(REG_CURSED_CHEST.get(), 1));
+                                    setCE(p, getMaxCE(p));
+                                    syncHudToClient(p, FLASH_INFINITY, 15);
+                                    p.sendSystemMessage(Component.literal("§b§l[Gojo v5.0.0] §aĐã nhận đủ 19 vật phẩm HD & đầy " + getMaxCE(p) + " Chú Lực!"));
+                                    return 1;
+                                })))
+                        .then(Commands.literal("duel")
+                                .then(Commands.argument("boss", StringArgumentType.word()).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    String name = StringArgumentType.getString(ctx, "boss").toLowerCase();
+                                    CurseType type = parseCurseType(name);
+                                    if (type == null) {
+                                        ctx.getSource().sendFailure(Component.literal("§cChọn đối thủ: sukuna, heian, mahoraga, agito, uraume, kenjaku, toji, jogo, hanami, mahito"));
+                                        return 0;
+                                    }
+                                    p.setHealth(p.getMaxHealth());
+                                    setCE(p, getMaxCE(p));
+                                    Map<String, Long> map = SKILL_COOLDOWNS.get(p.getUUID());
+                                    if (map != null) map.clear();
+                                    CT_BURNOUT_UNTIL.remove(p.getUUID());
+                                    spawnCurse(p.serverLevel(), p, type, true);
+                                    sendTitle(p, "§c§l⚔ ĐẤU TRƯỜNG 1v1 ⚔", "§fSatoru Gojo §cVS " + type.displayName, 4, 42, 12);
+                                    p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.RAID_HORN.get(), SoundSource.PLAYERS, 1.2F, 1.0F);
+                                    if (type == CurseType.SUKUNA_HEIAN) {
+                                        syncHudToClient(p, FLASH_VOW, 24, CUTSCENE_HEIAN, 60);
+                                    }
+                                    return 1;
+                                })))
+                        .then(Commands.literal("chant").executes(ctx -> {
+                            castChantStack(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("raid").executes(ctx -> {
+                            startShibuyaRaid(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("shinjuku").executes(ctx -> {
+                            startShinjukuRaid(ctx.getSource().getPlayerOrException());
+                            return 1;
+                        }))
+                        .then(Commands.literal("quest").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            CompoundTag data = getSurvivalData(p);
+                            p.sendSystemMessage(Component.literal("§6§l=== BẢNG NHIỆM VỤ CHÚ THUẬT SƯ v5.0 ==="));
+                            p.sendSystemMessage(Component.literal((data.getBoolean(QUEST_DOMAIN_CLASH) ? "§a[✔] " : "§7[ ] ") + "Thắng 1 trận Domain Clash §8(Thưởng: 150 XP + 1 Ngón Tay)"));
+                            p.sendSystemMessage(Component.literal((data.getBoolean(QUEST_MAHORAGA_PURPLE) ? "§a[✔] " : "§7[ ] ") + "Hạ Mahoraga bằng Hư Thức Tử §8(Thưởng: 250 XP + 1 Ngón Tay + 1 Rương)"));
+                            p.sendSystemMessage(Component.literal((data.getBoolean(QUEST_COMBO_HONORED) ? "§a[✔] " : "§7[ ] ") + "Đạt hạng Combo HONORED ONE §8(Thưởng: 150 XP + 1 Ngón Tay + 1 Rương)"));
+                            p.sendSystemMessage(Component.literal((data.getBoolean(QUEST_SHINJUKU) ? "§a[✔] " : "§7[ ] ") + "Hoàn thành Đại chiến Shinjuku 3v1 §8(Thưởng: 300 XP + 1 Ngón Tay + 1 Rương)"));
+                            p.sendSystemMessage(Component.literal((data.getBoolean(QUEST_HEIAN_KING) ? "§a[✔] " : "§7[ ] ") + "Đánh bại Sukuna Heian Era (20 ngón) §8(Thưởng: 400 XP + 2 Rương Đặc Cấp)"));
+                            return 1;
+                        }))
+                        .then(Commands.literal("stats").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            CompoundTag data = getSurvivalData(p);
+                            p.sendSystemMessage(Component.literal("§b§l=== THỐNG KÊ CHIẾN ĐẤU SATORU GOJO ==="));
+                            p.sendSystemMessage(Component.literal("§7• Boss Đặc Cấp đã diệt: §c" + data.getInt(NBT_STAT_BOSSES)));
+                            p.sendSystemMessage(Component.literal("§7• Hắc Thiểm thành công: §4" + data.getInt(NBT_STAT_BF)));
+                            p.sendSystemMessage(Component.literal("§7• Phản Đòn Hắc Thiểm (Parry): §e" + data.getInt(NBT_STAT_PARRIES)));
+                            p.sendSystemMessage(Component.literal("§7• Thắng Domain Clash: §d" + data.getInt(NBT_STAT_CLASH_WINS)));
+                            p.sendSystemMessage(Component.literal("§7• Điểm Combo cao nhất: §6" + data.getInt(NBT_STAT_MAX_COMBO) + " §7(" + getComboRankLabel(data.getInt(NBT_STAT_MAX_COMBO)) + "§7)"));
+                            p.sendSystemMessage(Component.literal("§7• Ngón Tay Sukuna đã nuốt: §4" + getFingersEaten(p) + "/20 §7(Max CE: §b" + getMaxCE(p) + "§7)"));
+                            return 1;
+                        }))
+                        .then(Commands.literal("ui")
+                                .then(Commands.literal("flash")
+                                        .then(Commands.argument("state", StringArgumentType.word()).executes(ctx -> {
+                                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                            String s = StringArgumentType.getString(ctx, "state").toLowerCase();
+                                            boolean on = "on".equals(s) || "true".equals(s);
+                                            if (on) FLASH_DISABLED_PLAYERS.remove(p.getUUID());
+                                            else FLASH_DISABLED_PLAYERS.add(p.getUUID());
+                                            syncHudToClient(p, FLASH_NONE, 0);
+                                            p.sendSystemMessage(Component.literal("§b[UI Gojo] §fHiệu ứng chớp màn hình: " + (on ? "§aBẬT" : "§eTẮT (Dịu mắt)")));
+                                            return 1;
+                                        })))
+                                .then(Commands.literal("pos")
+                                        .then(Commands.argument("side", StringArgumentType.word()).executes(ctx -> {
+                                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                            String side = StringArgumentType.getString(ctx, "side").toLowerCase();
+                                            int posVal = "right".equals(side) ? 1 : 0;
+                                            PLAYER_HUD_POS.put(p.getUUID(), posVal);
+                                            syncHudToClient(p, FLASH_NONE, 0);
+                                            p.sendSystemMessage(Component.literal("§b[UI Gojo] §fĐã chuyển bảng HUD sang góc trên " + (posVal == 1 ? "§ePHẢI" : "§eTRÁI")));
+                                            return 1;
+                                        })))
+                                .then(Commands.argument("state", StringArgumentType.word()).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    String s = StringArgumentType.getString(ctx, "state").toLowerCase();
+                                    boolean show = "on".equals(s) || "true".equals(s);
+                                    if (show) HUD_HIDDEN_PLAYERS.remove(p.getUUID());
+                                    else HUD_HIDDEN_PLAYERS.add(p.getUUID());
+                                    syncHudToClient(p, FLASH_NONE, 0);
+                                    p.sendSystemMessage(Component.literal("§b[UI Gojo] §fThanh giao diện Chú Thuật: " + (show ? "§aBẬT" : "§cẨN")));
+                                    return 1;
+                                })))
+                        .then(Commands.literal("craft").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            p.sendSystemMessage(Component.literal("§b§l=== RÈN SINH TỒN (Shift + Chuột phải Bàn Chế Tạo) ==="));
+                            p.sendSystemMessage(Component.literal("§7• §dChú Thuật Vô Hạn (Gộp 3 chiêu): §f1 Sao Nether | §bVô Hạ Hạn: §f2 Kim Cương"));
+                            p.sendSystemMessage(Component.literal("§7• §0Bịt Mắt 3D: §f4 Len Đen | §3Lục Nhãn: §f1 Ngọc Ender | §4Liên Hoàn: §f4 Que Quỷ Lửa/Đồng"));
+                            p.sendSystemMessage(Component.literal("§7• §9Thương: §f8 Ngọc Lưu Ly | §cHách: §f8 Đá Đỏ | §5Tử: §f4 Thạch Anh Tím"));
+                            p.sendSystemMessage(Component.literal("§7• §bGiản Dị LĐ: §f4 Bụi Đá Sáng | §dLạc Hoa: §f4 Thạch Anh | §fRCT: §f4 Thỏi Vàng"));
+                            p.sendSystemMessage(Component.literal("§7• §5Niệm Chú: §f3 Giấy | §4Thệ Ước: §f2 Mắt Nhện | §5Ngục Môn Cương: §f4 Hắc Diện Thạch Khóc | §dLãnh Địa: §f2 Mắt Ender"));
+                            return 1;
+                        }))
+                        .then(Commands.literal("status").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            CompoundTag data = getSurvivalData(p);
+                            p.sendSystemMessage(Component.literal("§b§l=== HỒ SƠ SATORU GOJO v5.0.0 ==="));
+                            p.sendSystemMessage(Component.literal("§7• Cấp bậc: " + getColoredGradeTitle(Math.max(1, data.getInt(NBT_GRADE))) + " §7(XP: §e" + data.getInt(NBT_XP) + "§7)"));
+                            p.sendSystemMessage(Component.literal("§7• Chú Lực: §b" + getCE(p) + "/" + getMaxCE(p) + " §7| Ngón Tay: §4" + getFingersEaten(p) + "/20 §7| Phá địa hình: " + (HOLLOW_PURPLE_GRIEF ? "§cBẬT" : "§aTẮT")));
+                            p.sendSystemMessage(Component.literal(String.format("§7• Hiệu năng: §a%.1f TPS §7(%.1f ms) | Fix Lag v4: §e%s §7| Boss: §c%d",
+                                    LAG_FIX.getEstimatedTps(), LAG_FIX.getAverageMspt(), LAG_FIX.mode.name(), ACTIVE_CURSES.size())));
+                            return 1;
+                        }))
+                        .then(Commands.literal("boss")
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    CurseType[] bosses = {CurseType.JOGO, CurseType.HANAMI, CurseType.MAHITO, CurseType.TOJI, CurseType.URAUME, CurseType.KENJAKU, CurseType.AGITO, CurseType.MAHORAGA, CurseType.SUKUNA};
+                                    spawnCurse(p.serverLevel(), p, bosses[RANDOM.nextInt(bosses.length)], true);
+                                    return 1;
+                                })
+                                .then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    CurseType type = parseCurseType(StringArgumentType.getString(ctx, "name").toLowerCase());
+                                    if (type == null) {
+                                        ctx.getSource().sendFailure(Component.literal("§cChọn boss: sukuna, heian, mahoraga, agito, uraume, kenjaku, toji, jogo, hanami, mahito, finger, fly"));
+                                        return 0;
+                                    }
+                                    spawnCurse(p.serverLevel(), p, type, true);
+                                    return 1;
+                                })))
+                        .then(Commands.literal("spawn")
+                                .then(Commands.argument("state", StringArgumentType.word()).executes(ctx -> {
+                                    String s = StringArgumentType.getString(ctx, "state").toLowerCase();
+                                    NATURAL_CURSE_SPAWN = "on".equals(s) || "true".equals(s);
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "§5[Chú Linh Sinh Tồn] §fTự xuất hiện quái JJK: " + (NATURAL_CURSE_SPAWN ? "§aBẬT" : "§cTẮT")), false);
+                                    return 1;
+                                })))
+                        .then(Commands.literal("clearlag").executes(ctx -> {
+                            int cleaned = LAG_FIX.runCleanup(ctx.getSource().getServer(), true);
+                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                    String.format("§a§l[Fix Lag] §fĐã dọn §e%d §frác/mũi tên/XP thừa! TPS: §a%.1f",
+                                            cleaned, LAG_FIX.getEstimatedTps())), false);
+                            return 1;
+                        }))
+                        .then(Commands.literal("lagfix")
+                                .executes(ctx -> {
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            String.format("§a[Fix Lag v3] §fChế độ: §e%s §f| Mật độ hạt: §b%d%% §f| TPS: §a%.1f §7(/gojo lagfix potato|ultra|auto|high)",
+                                                    LAG_FIX.mode.name(), (int) (LAG_FIX.getParticleMultiplier() * 100), LAG_FIX.getEstimatedTps())), false);
+                                    return 1;
+                                })
+                                .then(Commands.argument("mode", StringArgumentType.word()).executes(ctx -> {
+                                    String m = StringArgumentType.getString(ctx, "mode").toLowerCase();
+                                    switch (m) {
+                                        case "potato", "yeu", "max" -> LAG_FIX.mode = LagFixEngine.Mode.POTATO;
+                                        case "ultra" -> LAG_FIX.mode = LagFixEngine.Mode.ULTRA;
+                                        case "auto" -> LAG_FIX.mode = LagFixEngine.Mode.AUTO;
+                                        case "high" -> LAG_FIX.mode = LagFixEngine.Mode.HIGH;
+                                        default -> {
+                                            ctx.getSource().sendFailure(Component.literal("§cChọn chế độ: potato, ultra, auto, high"));
+                                            return 0;
+                                        }
+                                    }
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "§a§l[Fix Lag v3] §fĐã chuyển sang: §e" + LAG_FIX.mode.name()), false);
+                                    return 1;
+                                })))
+                        .then(Commands.literal("grief")
+                                .then(Commands.argument("state", StringArgumentType.word()).executes(ctx -> {
+                                    String s = StringArgumentType.getString(ctx, "state").toLowerCase();
+                                    HOLLOW_PURPLE_GRIEF = "on".equals(s) || "true".equals(s);
+                                    ctx.getSource().sendSuccess(() -> Component.literal(
+                                            "§5[Hư Thức Tử] §fPhá hủy địa hình: " + (HOLLOW_PURPLE_GRIEF ? "§cBẬT" : "§aTẮT (An toàn sinh tồn)")), false);
+                                    return 1;
+                                })))
+        );
+    }
+
+    @Nullable
+    private static CurseType parseCurseType(String name) {
+        return switch (name) {
+            case "sukuna" -> CurseType.SUKUNA;
+            case "heian", "sukuna_heian" -> CurseType.SUKUNA_HEIAN;
+            case "mahoraga" -> CurseType.MAHORAGA;
+            case "agito" -> CurseType.AGITO;
+            case "uraume" -> CurseType.URAUME;
+            case "kenjaku" -> CurseType.KENJAKU;
+            case "toji" -> CurseType.TOJI;
+            case "jogo" -> CurseType.JOGO;
+            case "hanami" -> CurseType.HANAMI;
+            case "mahito" -> CurseType.MAHITO;
+            case "finger", "ngontay" -> CurseType.FINGER_BEARER;
+            case "fly", "oanlinh" -> CurseType.FLY_HEAD;
+            default -> null;
+        };
+    }
+
+    // ========================================================================
+    // BỘ MÁY FIX LAG THẾ HỆ 4 (COMBAT-AWARE)
+    // ========================================================================
+
+    private static class LagFixEngine {
+        enum Mode { POTATO, ULTRA, AUTO, HIGH }
+
+        volatile Mode mode = Mode.ULTRA;
+        private long lastTickNanos = 0L;
+        private double avgMspt = 50.0;
+        private long tickCounter = 0L;
+        private int particlesThisTick = 0;
+
+        void onTick(MinecraftServer server) {
+            particlesThisTick = 0;
+            long now = System.nanoTime();
+            if (lastTickNanos > 0L) {
+                double deltaMs = (now - lastTickNanos) / 1_000_000.0;
+                avgMspt = avgMspt * 0.92 + Math.min(deltaMs, 250.0) * 0.08;
+            }
+            lastTickNanos = now;
+            tickCounter++;
+
+            long interval = switch (mode) {
+                case POTATO -> 400L;
+                case ULTRA -> 600L;
+                case AUTO -> 900L;
+                case HIGH -> 1600L;
+            };
+            if (tickCounter % interval == 0) {
+                runCleanup(server, false);
+            }
+        }
+
+        double getAverageMspt() { return avgMspt; }
+        double getEstimatedTps() { return Math.min(20.0, 1000.0 / Math.max(50.0, avgMspt)); }
+
+        private boolean isIntenseCombat() {
+            return ACTIVE_CURSES.size() >= 2 || !ACTIVE_DOMAINS.isEmpty()
+                    || !ACTIVE_BOSS_SHRINES.isEmpty() || ACTIVE_ORBS.size() >= 2;
+        }
+
+        double getParticleMultiplier() {
+            if (getEstimatedTps() < 16.5) return 0.22;
+            double combatScale = isIntenseCombat() ? 0.65 : 1.0;
+            return switch (mode) {
+                case POTATO -> 0.22 * combatScale;
+                case ULTRA -> 0.40 * combatScale;
+                case HIGH -> 0.85 * combatScale;
+                case AUTO -> (getEstimatedTps() < 18.8 ? 0.45 : 0.70) * combatScale;
+            };
+        }
+
+        boolean consumeParticleBudget(int count) {
+            boolean combat = isIntenseCombat();
+            int maxPerTick = switch (mode) {
+                case POTATO -> combat ? 10 : 14;
+                case ULTRA -> combat ? 18 : 28;
+                case HIGH -> combat ? 55 : 90;
+                case AUTO -> combat ? 26 : 44;
+            };
+            if (particlesThisTick >= maxPerTick) return false;
+            particlesThisTick += Math.max(1, count);
+            return true;
+        }
+
+        int runCleanup(MinecraftServer server, boolean aggressive) {
+            int removed = 0;
+            int itemMaxAge = (mode == Mode.POTATO || aggressive) ? 900 : 1600;
+
+            for (ServerLevel level : server.getAllLevels()) {
+                List<Entity> toDiscard = new ArrayList<>();
+                List<ExperienceOrb> xpOrbs = new ArrayList<>();
+
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof AbstractArrow arrow && arrow.tickCount > 100) {
+                        toDiscard.add(arrow);
+                    } else if (entity instanceof SmallFireball fb && fb.tickCount > 100) {
+                        toDiscard.add(fb);
+                    } else if (entity instanceof ItemEntity itemEntity && itemEntity.getAge() > itemMaxAge) {
+                        if (!isValuableItem(itemEntity.getItem())) {
+                            toDiscard.add(itemEntity);
+                        }
+                    } else if (entity instanceof ExperienceOrb orb && orb.isAlive()) {
+                        xpOrbs.add(orb);
+                    }
+                }
+
+                for (Entity e : toDiscard) {
+                    e.discard();
+                    removed++;
+                }
+
+                if (xpOrbs.size() > 12) {
+                    int totalXp = 0;
+                    ExperienceOrb anchor = xpOrbs.get(0);
+                    for (ExperienceOrb orb : xpOrbs) {
+                        totalXp += orb.getValue();
+                        orb.discard();
+                        removed++;
+                    }
+                    if (totalXp > 0) {
+                        level.addFreshEntity(new ExperienceOrb(level, anchor.getX(), anchor.getY(), anchor.getZ(), totalXp));
+                        removed--;
+                    }
+                }
+            }
+            return Math.max(0, removed);
+        }
+
+        private static boolean isValuableItem(ItemStack stack) {
+            if (stack.isEmpty()) return false;
+            if (!getSkillId(stack).isEmpty() || stack.isEnchanted() || stack.hasCustomHoverName()) return true;
+            Item item = stack.getItem();
+            if (item instanceof ArmorItem || item instanceof TieredItem || item == REG_INVERTED_SPEAR.get()) return true;
+            return stack.is(Items.DIAMOND) || stack.is(Items.EMERALD) || stack.is(Items.NETHERITE_INGOT)
+                    || stack.is(Items.NETHERITE_SCRAP) || stack.is(Items.NETHER_STAR)
+                    || stack.is(Items.TOTEM_OF_UNDYING) || stack.is(Items.GOLDEN_APPLE)
+                    || stack.is(Items.ENCHANTED_GOLDEN_APPLE) || stack.is(Items.ENDER_EYE)
+                    || stack.is(Items.AMETHYST_SHARD) || stack.is(Items.GOLD_INGOT)
+                    || stack.is(Items.GOLD_BLOCK);
+        }
+    }
+
+    // ========================================================================
+    // GÓI TIN ĐỒNG BỘ UI v5.0 & GÓI TIN PHÍM TẮT CLIENT -> SERVER
+    // ========================================================================
+
+    public static class GojoKeyActionPacket {
+        final int action;
+        final boolean shift;
+
+        public GojoKeyActionPacket(int action, boolean shift) {
+            this.action = action;
+            this.shift = shift;
+        }
+
+        public static void encode(GojoKeyActionPacket msg, FriendlyByteBuf buf) {
+            buf.writeVarInt(msg.action);
+            buf.writeBoolean(msg.shift);
+        }
+
+        public static GojoKeyActionPacket decode(FriendlyByteBuf buf) {
+            return new GojoKeyActionPacket(buf.readVarInt(), buf.readBoolean());
+        }
+
+        public static void handle(GojoKeyActionPacket msg, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer sender = ctx.get().getSender();
+                if (sender != null) {
+                    handleKeyAction(sender, msg.action, msg.shift);
+                }
+            });
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    public static class GojoHudSyncPacket {
+        final int ce, maxCe, xp, nextXp, grade, flags;
+        final String heldSkillName;
+        final float cdRatio, cdSeconds, tps;
+        final int lagMode, flashType, flashTicks, chantStacks, bfChain, hudPos;
+        final String targetName;
+        final float targetHpRatio;
+        final String targetInfo;
+        final int clashScore, limitlessMode, comboScore;
+        final float burnoutSeconds;
+        final int domainMode, targetStagger, fingersEaten, cutsceneType, cutsceneTicks;
+
+        public GojoHudSyncPacket(int ce, int maxCe, int xp, int nextXp, int grade, int flags,
+                                 String heldSkillName, float cdRatio, float cdSeconds,
+                                 float tps, int lagMode, int flashType, int flashTicks,
+                                 int chantStacks, int bfChain, int hudPos,
+                                 String targetName, float targetHpRatio, String targetInfo, int clashScore,
+                                 int limitlessMode, int comboScore,
+                                 float burnoutSeconds, int domainMode, int targetStagger, int fingersEaten,
+                                 int cutsceneType, int cutsceneTicks) {
+            this.ce = ce;
+            this.maxCe = maxCe;
+            this.xp = xp;
+            this.nextXp = nextXp;
+            this.grade = grade;
+            this.flags = flags;
+            this.heldSkillName = heldSkillName;
+            this.cdRatio = cdRatio;
+            this.cdSeconds = cdSeconds;
+            this.tps = tps;
+            this.lagMode = lagMode;
+            this.flashType = flashType;
+            this.flashTicks = flashTicks;
+            this.chantStacks = chantStacks;
+            this.bfChain = bfChain;
+            this.hudPos = hudPos;
+            this.targetName = targetName;
+            this.targetHpRatio = targetHpRatio;
+            this.targetInfo = targetInfo;
+            this.clashScore = clashScore;
+            this.limitlessMode = limitlessMode;
+            this.comboScore = comboScore;
+            this.burnoutSeconds = burnoutSeconds;
+            this.domainMode = domainMode;
+            this.targetStagger = targetStagger;
+            this.fingersEaten = fingersEaten;
+            this.cutsceneType = cutsceneType;
+            this.cutsceneTicks = cutsceneTicks;
+        }
+
+        public static void encode(GojoHudSyncPacket msg, FriendlyByteBuf buf) {
+            buf.writeVarInt(msg.ce);
+            buf.writeVarInt(msg.maxCe);
+            buf.writeVarInt(msg.xp);
+            buf.writeVarInt(msg.nextXp);
+            buf.writeVarInt(msg.grade);
+            buf.writeVarInt(msg.flags);
+            buf.writeUtf(msg.heldSkillName, 48);
+            buf.writeFloat(msg.cdRatio);
+            buf.writeFloat(msg.cdSeconds);
+            buf.writeFloat(msg.tps);
+            buf.writeVarInt(msg.lagMode);
+            buf.writeVarInt(msg.flashType);
+            buf.writeVarInt(msg.flashTicks);
+            buf.writeVarInt(msg.chantStacks);
+            buf.writeVarInt(msg.bfChain);
+            buf.writeVarInt(msg.hudPos);
+            buf.writeUtf(msg.targetName, 48);
+            buf.writeFloat(msg.targetHpRatio);
+            buf.writeUtf(msg.targetInfo, 48);
+            buf.writeVarInt(msg.clashScore);
+            buf.writeVarInt(msg.limitlessMode);
+            buf.writeVarInt(msg.comboScore);
+            buf.writeFloat(msg.burnoutSeconds);
+            buf.writeVarInt(msg.domainMode);
+            buf.writeVarInt(msg.targetStagger);
+            buf.writeVarInt(msg.fingersEaten);
+            buf.writeVarInt(msg.cutsceneType);
+            buf.writeVarInt(msg.cutsceneTicks);
+        }
+
+        public static GojoHudSyncPacket decode(FriendlyByteBuf buf) {
+            return new GojoHudSyncPacket(
+                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readVarInt(), buf.readVarInt(), buf.readUtf(48),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readUtf(48), buf.readFloat(), buf.readUtf(48), buf.readVarInt(),
+                    buf.readVarInt(), buf.readVarInt(),
+                    buf.readFloat(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readVarInt(), buf.readVarInt()
+            );
+        }
+
+        public static void handle(GojoHudSyncPacket msg, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> ClientHudState.apply(msg));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    private static class ClientHudState {
+        static volatile boolean synced = false;
+        static volatile int ce = MAX_CE, maxCe = MAX_CE;
+        static volatile float smoothCe = MAX_CE;
+        static volatile int xp = 0, nextXp = 50, grade = 1, flags = 0;
+        static volatile String heldSkillName = "";
+        static volatile float cdRatio = 0.0F, cdSeconds = 0.0F, tps = 20.0F;
+        static volatile int lagMode = 1, flashType = FLASH_NONE, flashTicks = 0, flashMaxTicks = 1;
+        static volatile int chantStacks = 0, bfChain = 0, hudPos = DEFAULT_HUD_POS;
+        static volatile String targetName = "", targetInfo = "";
+        static volatile float targetHpRatio = 0.0F;
+        static volatile int clashScore = 0, limitlessMode = 0, comboScore = 0;
+        static volatile float burnoutSeconds = 0.0F;
+        static volatile int domainMode = 0, targetStagger = -2, fingersEaten = 0;
+        static volatile int cutsceneType = CUTSCENE_NONE, cutsceneTicks = 0, cutsceneMaxTicks = 1;
+
+        static void apply(GojoHudSyncPacket msg) {
+            synced = true;
+            ce = msg.ce;
+            maxCe = Math.max(1, msg.maxCe);
+            xp = msg.xp;
+            nextXp = Math.max(1, msg.nextXp);
+            grade = msg.grade;
+            flags = msg.flags;
+            heldSkillName = msg.heldSkillName;
+            cdRatio = msg.cdRatio;
+            cdSeconds = msg.cdSeconds;
+            tps = msg.tps;
+            lagMode = msg.lagMode;
+            chantStacks = msg.chantStacks;
+            bfChain = msg.bfChain;
+            hudPos = msg.hudPos;
+            targetName = msg.targetName;
+            targetHpRatio = msg.targetHpRatio;
+            targetInfo = msg.targetInfo;
+            clashScore = msg.clashScore;
+            limitlessMode = msg.limitlessMode;
+            comboScore = msg.comboScore;
+            burnoutSeconds = msg.burnoutSeconds;
+            domainMode = msg.domainMode;
+            targetStagger = msg.targetStagger;
+            fingersEaten = msg.fingersEaten;
+            if (msg.flashType != FLASH_NONE && msg.flashTicks > 0) {
+                flashType = msg.flashType;
+                flashTicks = msg.flashTicks;
+                flashMaxTicks = msg.flashTicks;
+            }
+            if (msg.cutsceneType != CUTSCENE_NONE && msg.cutsceneTicks > 0) {
+                cutsceneType = msg.cutsceneType;
+                cutsceneTicks = msg.cutsceneTicks;
+                cutsceneMaxTicks = msg.cutsceneTicks;
+            }
+        }
+    }
+
+    // ========================================================================
+    // GIAO DIỆN ANIME HUD v5.0 (ICON ATLAS 256x64 + CUTSCENE LETTERBOX + KEYBIND)
+    // ========================================================================
+
+    @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static class ClientModEvents {
+        private static final ResourceLocation HUD_ICONS_TEX =
+                new ResourceLocation(MODID, "textures/gui/gojo_hud_icons.png");
+
+        public static final KeyMapping KEY_INFINITY = new KeyMapping(
+                "key.gojojjk.infinity", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_R, "key.categories.gojojjk");
+        public static final KeyMapping KEY_CHANT = new KeyMapping(
+                "key.gojojjk.chant", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_V, "key.categories.gojojjk");
+        public static final KeyMapping KEY_RCT = new KeyMapping(
+                "key.gojojjk.rct", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_C, "key.categories.gojojjk");
+        public static final KeyMapping KEY_CYCLE = new KeyMapping(
+                "key.gojojjk.cycle", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_G, "key.categories.gojojjk");
+        public static final KeyMapping KEY_BLINK = new KeyMapping(
+                "key.gojojjk.blink", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+                GLFW.GLFW_KEY_X, "key.categories.gojojjk");
+
+        @SubscribeEvent
+        public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
+            event.register(KEY_INFINITY);
+            event.register(KEY_CHANT);
+            event.register(KEY_RCT);
+            event.register(KEY_CYCLE);
+            event.register(KEY_BLINK);
+        }
+
+        @SubscribeEvent
+        public static void registerOverlays(RegisterGuiOverlaysEvent event) {
+            event.registerAboveAll("gojo_anime_hud_v50", (gui, g, partialTick, width, height) -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player == null || mc.options.hideGui || !ClientHudState.synced) {
+                    return;
+                }
+                renderCinematicScreenEffects(g, width, height);
+                if ((ClientHudState.flags & FLAG_HUD_HIDDEN) == 0) {
+                    renderGojoHudPanel(g, mc, width, height);
+                    renderSixEyesInspector(g, mc.font, width);
+                }
+                if (ClientHudState.cutsceneTicks > 0) {
+                    renderAnimeCutscene(g, mc.font, width, height);
+                }
+            });
+        }
+
+        private static void renderCinematicScreenEffects(GuiGraphics g, int w, int h) {
+            long ms = System.currentTimeMillis();
+            double pulse = 0.5 + 0.5 * Math.sin(ms * 0.006);
+
+            if ((ClientHudState.flags & FLAG_DOMAIN_CLASH) != 0) {
+                int alpha = (int) (55 + pulse * 30);
+                g.fillGradient(0, 0, w / 2, 22, (alpha << 24) | 0x8C3BFF, 0x008C3BFF);
+                g.fillGradient(w / 2, 0, w, 22, (alpha << 24) | 0xE6152A, 0x00E6152A);
+            } else if ((ClientHudState.flags & FLAG_DOMAIN) != 0) {
+                int alpha = (int) (36 + pulse * 26);
+                drawScreenVignette(g, w, h, 26, (alpha << 24) | 0x7A2BFF);
+            } else if ((ClientHudState.flags & FLAG_HONORED_ONE) != 0) {
+                int alpha = (int) (30 + pulse * 24);
+                drawScreenVignette(g, w, h, 22, (alpha << 24) | 0xFFD84D);
+            } else if ((ClientHudState.flags & FLAG_INFINITY) != 0) {
+                int alpha = (int) (20 + pulse * 16);
+                drawScreenVignette(g, w, h, 16, (alpha << 24) | 0x1EE6FF);
+            }
+
+            if ((ClientHudState.flags & FLAG_BINDING_VOW) != 0 || (ClientHudState.flags & FLAG_ZONE) != 0) {
+                int alpha = (int) (24 + pulse * 22);
+                drawScreenVignette(g, w, h, 12, (alpha << 24) | 0xE6152A);
+            }
+
+            boolean noFlash = (ClientHudState.flags & FLAG_NO_FLASH) != 0;
+            if (ClientHudState.flashTicks > 0 && !noFlash) {
+                float progress = ClientHudState.flashTicks / (float) Math.max(1, ClientHudState.flashMaxTicks);
+                int rgb = switch (ClientHudState.flashType) {
+                    case FLASH_BLACK_FLASH -> (ClientHudState.flashTicks % 3 == 0) ? 0x09020B : 0xE81028;
+                    case FLASH_PURPLE -> 0xA820FF;
+                    case FLASH_DOMAIN -> 0x62C8FF;
+                    case FLASH_RCT -> 0x9EFFE6;
+                    case FLASH_RED, FLASH_VOW -> 0xFF2828;
+                    case FLASH_BLUE -> 0x1E78FF;
+                    case FLASH_CHANT -> 0xD46BFF;
+                    case FLASH_CLASH -> (ClientHudState.flashTicks % 2 == 0) ? 0x8C3BFF : 0xE6152A;
+                    default -> 0x2CE8FF;
+                };
+                int fullAlpha = (int) (Math.min(1.0F, progress) * (ClientHudState.flashType == FLASH_BLACK_FLASH ? 76 : 52));
+                if (fullAlpha > 2) {
+                    g.fill(0, 0, w, h, (fullAlpha << 24) | rgb);
+                }
+                int edgeAlpha = (int) (Math.min(1.0F, progress) * 140);
+                drawScreenVignette(g, w, h, 32, (edgeAlpha << 24) | rgb);
+            }
+        }
+
+        private static void renderAnimeCutscene(GuiGraphics g, Font font, int w, int h) {
+            float total = Math.max(1, ClientHudState.cutsceneMaxTicks);
+            float elapsed = total - ClientHudState.cutsceneTicks;
+            float inT = Math.min(1.0F, elapsed / 7.0F);
+            float outT = Math.min(1.0F, ClientHudState.cutsceneTicks / 9.0F);
+            float ease = Math.min(inT, outT);
+            ease = ease * ease * (3.0F - 2.0F * ease);
+
+            int barH = Math.round((h / 6.0F) * ease);
+            int accent = switch (ClientHudState.cutsceneType) {
+                case CUTSCENE_PURPLE -> 0xFFAD3BFF;
+                case CUTSCENE_HONORED_ONE -> 0xFFFFD84D;
+                case CUTSCENE_SHINJUKU, CUTSCENE_HEIAN -> 0xFFFF243C;
+                case CUTSCENE_PARRY -> 0xFFFF1A38;
+                default -> 0xFF38D4FF;
+            };
+            String kanji = switch (ClientHudState.cutsceneType) {
+                case CUTSCENE_PURPLE -> "虚式「茈」";
+                case CUTSCENE_HONORED_ONE -> "天上天下唯我独尊";
+                case CUTSCENE_SHINJUKU -> "新宿決戦 • 3 vs 1";
+                case CUTSCENE_HEIAN -> "両面宿儺 • 平安";
+                case CUTSCENE_PARRY -> "黒閃 • 反撃";
+                default -> "領域展開「無量空処」";
+            };
+            String sub = switch (ClientHudState.cutsceneType) {
+                case CUTSCENE_PURPLE -> "§dHƯ THỨC: TỬ — HOLLOW PURPLE";
+                case CUTSCENE_HONORED_ONE -> "§e\"THIÊN THƯỢNG THIÊN HẠ, DUY NGÃ ĐỘC TÔN!\"";
+                case CUTSCENE_SHINJUKU -> "§cSUKUNA • MAHORAGA • AGITO";
+                case CUTSCENE_HEIAN -> "§4VUA LỜI NGUYỀN • 20/20 NGÓN TAY";
+                case CUTSCENE_PARRY -> "§cPHẢN ĐÒN HẮC THIỂM • HITSTOP 0.8s";
+                default -> "§bVÔ LƯỢNG KHÔNG XỨ — UNLIMITED VOID";
+            };
+
+            if (barH > 0) {
+                g.fill(0, 0, w, barH, 0xE804060C);
+                g.fill(0, h - barH, w, h, 0xE804060C);
+                int stripAlpha = Math.round(230 * ease);
+                int stripColor = (stripAlpha << 24) | (accent & 0x00FFFFFF);
+                g.fill(0, barH - 2, w, barH, stripColor);
+                g.fill(0, h - barH, w, h - barH + 2, stripColor);
+            }
+            // Dải sáng năng lượng chéo mượt giữa khung hình
+            int bandA = Math.round(55 * ease);
+            int bandCol = (bandA << 24) | (accent & 0x00FFFFFF);
+            int midY = h - barH - 26;
+            g.fillGradient(0, midY - 12, w, midY + 24, 0x00000000, bandCol);
+            if (ease > 0.35F) {
+                g.drawCenteredString(font, kanji, w / 2, Math.max(4, barH / 2 - 4), accent);
+                g.drawCenteredString(font, sub, w / 2, h - barH / 2 - 4, 0xFFFFFF);
+            }
+        }
+
+        private static void drawCornerBrackets(GuiGraphics g, int x, int y, int w, int h, int color) {
+            int len = 7;
+            g.fill(x - 1, y - 1, x - 1 + len, y, color);
+            g.fill(x - 1, y - 1, x, y - 1 + len, color);
+            g.fill(x + w + 1 - len, y - 1, x + w + 1, y, color);
+            g.fill(x + w, y - 1, x + w + 1, y - 1 + len, color);
+            g.fill(x - 1, y + h, x - 1 + len, y + h + 1, color);
+            g.fill(x - 1, y + h + 1 - len, x, y + h + 1, color);
+            g.fill(x + w + 1 - len, y + h, x + w + 1, y + h + 1, color);
+            g.fill(x + w, y + h + 1 - len, x + w + 1, y + h + 1, color);
+        }
+
+        private static void drawScreenVignette(GuiGraphics g, int w, int h, int thickness, int topColor) {
+            int clear = topColor & 0x00FFFFFF;
+            g.fillGradient(0, 0, w, thickness, topColor, clear);
+            g.fillGradient(0, h - thickness, w, h, clear, topColor);
+            g.fill(0, 0, Math.max(2, thickness / 5), h, topColor);
+            g.fill(w - Math.max(2, thickness / 5), 0, w, h, topColor);
+        }
+
+        private static void renderSixEyesInspector(GuiGraphics g, Font font, int w) {
+            boolean clashing = (ClientHudState.flags & FLAG_DOMAIN_CLASH) != 0;
+            if (clashing) {
+                int cw = 196;
+                int cx = (w - cw) / 2;
+                int cy = 10;
+                g.fill(cx - 1, cy - 1, cx + cw + 1, cy + 31, 0xCC9D4DFF);
+                g.fill(cx, cy, cx + cw, cy + 30, 0xDD0B0E17);
+                int gojoW = Math.round((cw - 4) * ((ClientHudState.clashScore + 100) / 200.0F));
+                g.fillGradient(cx + 2, cy + 12, cx + 2 + Math.max(2, gojoW), cy + 19, 0xFF9B4DFF, 0xFF38C8FF);
+                g.fillGradient(cx + 2 + Math.max(2, gojoW), cy + 12, cx + cw - 2, cy + 19, 0xFFE6192E, 0xFF7A0614);
+                g.drawCenteredString(font, "§dVÔ LƯỢNG §fVS §cNGỰ TRÙ TỬ", w / 2, cy + 2, 0xFFFFFF);
+                g.drawCenteredString(font, "§eĐánh Sukuna hoặc bấm [V] Niệm Chú!", w / 2, cy + 21, 0xFFE66D);
+                return;
+            }
+
+            if (ClientHudState.targetName == null || ClientHudState.targetName.isEmpty()) {
+                return;
+            }
+            int iw = 176;
+            int ix = (w - iw) / 2;
+            int iy = 10;
+            boolean hasStagger = ClientHudState.targetStagger != -2;
+            int ih = hasStagger ? 36 : 26;
+            g.fill(ix - 1, iy - 1, ix + iw + 1, iy + ih + 1, 0x9938C8FF);
+            g.fill(ix, iy, ix + iw, iy + ih, 0xD9070C18);
+            drawCornerBrackets(g, ix, iy, iw, ih, ClientHudState.targetStagger == -1 ? 0xFFFFD84D : 0xFF38C8FF);
+            g.blit(HUD_ICONS_TEX, ix + 4, iy + 5, 16, 16, 32.0F, 0.0F, 32, 32, 256, 64);
+            g.drawCenteredString(font, "§b" + ClientHudState.targetName, w / 2 + 6, iy + 3, 0xFFFFFF);
+            int fillW = Math.round((iw - 28) * Math.max(0.0F, Math.min(1.0F, ClientHudState.targetHpRatio)));
+            g.fill(ix + 22, iy + 13, ix + iw - 6, iy + 17, 0xCC1E293B);
+            if (fillW > 0) {
+                g.fillGradient(ix + 22, iy + 13, ix + 22 + fillW, iy + 17, 0xFFEF4444, 0xFF991B1B);
+            }
+            g.drawCenteredString(font, "§7" + ClientHudState.targetInfo, w / 2 + 6, iy + 18, 0xCBD5E1);
+            if (ClientHudState.targetStagger == -1) {
+                g.fill(ix + 22, iy + 27, ix + iw - 6, iy + 34, 0xCC7A4E00);
+                g.drawCenteredString(font, "§e§l✦ PHÁ GIÁP! +50% DMG ✦", w / 2 + 6, iy + 26, 0xFFE66D);
+            } else if (ClientHudState.targetStagger >= 0) {
+                int sW = Math.round((iw - 28) * Math.max(0.0F, Math.min(1.0F, ClientHudState.targetStagger / 100.0F)));
+                g.fill(ix + 22, iy + 29, ix + iw - 6, iy + 33, 0xCC1E293B);
+                if (sW > 0) {
+                    g.fillGradient(ix + 22, iy + 29, ix + 22 + sW, iy + 33, 0xFFFFD84D, 0xFFFF8800);
+                }
+            }
+        }
+
+        private static void renderGojoHudPanel(GuiGraphics g, Minecraft mc, int w, int h) {
+            Font font = mc.font;
+            int flags = ClientHudState.flags;
+            boolean inf = (flags & FLAG_INFINITY) != 0;
+            boolean eyes = (flags & FLAG_SIX_EYES) != 0;
+            boolean zone = (flags & FLAG_ZONE) != 0;
+            boolean sd = (flags & FLAG_SIMPLE_DOMAIN) != 0;
+            boolean fb = (flags & FLAG_FALLING_BLOSSOM) != 0;
+            boolean vow = (flags & FLAG_BINDING_VOW) != 0;
+            boolean dom = (flags & FLAG_DOMAIN) != 0;
+            boolean wheel = (flags & FLAG_WHEEL_EQUIPPED) != 0;
+            boolean burnout = (flags & FLAG_CT_BURNOUT) != 0;
+            boolean honored = (flags & FLAG_HONORED_ONE) != 0;
+            boolean tk = (flags & FLAG_TELEKINESIS) != 0;
+            boolean holding = (flags & FLAG_HOLDING_SKILL) != 0;
+
+            int accentTop = burnout ? 0xFFFF4D2E : (honored ? 0xFFFFD84D : (dom ? 0xFFB85CFF : (vow || zone ? 0xFFFF2B45 : (inf ? 0xFF29F0FF : 0xFF38A9FF))));
+            int accentBot = burnout ? 0xFF7A1408 : (honored ? 0xFF00C2FF : (dom ? 0xFF5D1EFF : (vow || zone ? 0xFF8A081E : (inf ? 0xFF0077FF : 0xFF174DFF))));
+
+            int panelW = 186;
+            boolean hasSkillRow = holding && !ClientHudState.heldSkillName.isEmpty();
+            int panelH = (hasSkillRow ? 84 : 70) + (burnout ? 14 : 0);
+            int x = (ClientHudState.hudPos == 1) ? (w - panelW - 10) : 10;
+            int y = 10;
+
+            g.fill(x - 1, y - 1, x + panelW + 1, y + panelH + 1, (0xAA000000) | (accentTop & 0x00FFFFFF));
+            g.fillGradient(x, y, x + panelW, y + panelH, 0xD8080D1A, 0xE604070E);
+            g.fillGradient(x, y, x + 3, y + panelH, accentTop, accentBot);
+            drawCornerBrackets(g, x, y, panelW, panelH, accentTop);
+
+            // Vẽ icon 32x32 từ atlas 256x64 thu xuống 14x14 cực sắc nét
+            float iconU = inf ? 0.0F : 32.0F;
+            g.blit(HUD_ICONS_TEX, x + 6, y + 3, 14, 14, iconU, 0.0F, 32, 32, 256, 64);
+            g.drawString(font, "§b§lSATORU GOJO", x + 23, y + 6, 0xFFFFFF, true);
+            String gradeTxt = getGradeTitle(ClientHudState.grade);
+            int gradeW = font.width(gradeTxt);
+            int gradeBg = (ClientHudState.grade >= 6) ? 0xCC996500 : 0xAA16304F;
+            g.fill(x + panelW - gradeW - 10, y + 4, x + panelW - 5, y + 15, gradeBg);
+            g.drawString(font, gradeTxt, x + panelW - gradeW - 7, y + 6, (ClientHudState.grade >= 6) ? 0xFFE66D : 0x9BE7FF, false);
+
+            // Thanh Chú Lực
+            int barX = x + 8;
+            int barY = y + 20;
+            int barW = panelW - 16;
+            int barH = 11;
+            float ceRatio = Math.max(0.0F, Math.min(1.0F, ClientHudState.smoothCe / (float) ClientHudState.maxCe));
+            int fillW = Math.round(barW * ceRatio);
+
+            g.fill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1, 0xAA1E314A);
+            g.fill(barX, barY, barX + barW, barY + barH, 0xDD080D17);
+            if (fillW > 0) {
+                g.fillGradient(barX, barY, barX + fillW, barY + barH, accentTop, accentBot);
+                g.fill(barX, barY, barX + fillW, barY + 2, 0x55FFFFFF);
+            }
+            g.drawCenteredString(font, "⚡ " + ClientHudState.ce + "/" + ClientHudState.maxCe + " CE  §4☠" + ClientHudState.fingersEaten + "/20", barX + barW / 2, barY + 2, 0xFFFFFF);
+
+            // Thanh XP Thức Tỉnh 7 Cấp
+            int xpY = y + 35;
+            float xpRatio = (ClientHudState.grade >= 7)
+                    ? 1.0F
+                    : Math.max(0.0F, Math.min(1.0F, ClientHudState.xp / (float) ClientHudState.nextXp));
+            int xpFillW = Math.round(barW * xpRatio);
+            g.fill(barX, xpY, barX + barW, xpY + 4, 0xCC121926);
+            if (xpFillW > 0) {
+                g.fillGradient(barX, xpY, barX + xpFillW, xpY + 4, 0xFFFFD84D, 0xFFFF8C00);
+            }
+            String xpLabel = (ClientHudState.grade >= 7)
+                    ? "§bHonored One (MAX)"
+                    : "§7XP: §e" + ClientHudState.xp + "§7/" + ClientHudState.nextXp;
+            g.drawString(font, xpLabel, barX, xpY + 6, 0xDDDDDD, false);
+
+            // Hạng Style Combo (D -> S -> HONORED ONE) bên phải dòng XP
+            String rankLabel = getComboRankLabel(ClientHudState.comboScore);
+            if (!rankLabel.isEmpty()) {
+                String comboTxt = "§7Rank: " + rankLabel;
+                g.drawString(font, comboTxt, x + panelW - font.width(comboTxt) - 8, xpY + 6, 0xFFFFFF, false);
+            }
+
+            // Dòng Niệm Chú 200% + Chế độ [G] + Chuỗi Hắc Thiểm
+            int metaY = y + 52;
+            String chantTxt = ClientHudState.chantStacks >= 3
+                    ? "§d§lNIỆM CHÚ 200%"
+                    : "§7Niệm[V]: §d" + ClientHudState.chantStacks + "/3";
+            g.drawString(font, chantTxt, barX, metaY, 0xFFFFFF, false);
+            if (ClientHudState.bfChain > 0) {
+                String chainTxt = "§c§lHẮC THIỂM x" + ClientHudState.bfChain;
+                g.drawString(font, chainTxt, x + panelW - font.width(chainTxt) - 8, metaY, 0xFF4D6A, false);
+            } else {
+                String modeHint = "§7[G] " + getLimitlessModeName(ClientHudState.limitlessMode);
+                g.drawString(font, modeHint, x + panelW - font.width(modeHint) - 8, metaY, 0xFFFFFF, false);
+            }
+
+            int nextY = y + 66;
+            if (hasSkillRow) {
+                g.drawString(font, "§f▸ " + ClientHudState.heldSkillName, barX, nextY, 0xFFFFFF, false);
+                if (ClientHudState.cdRatio > 0.01F) {
+                    String cdTxt = String.format("§e%.1fs", ClientHudState.cdSeconds);
+                    g.drawString(font, cdTxt, x + panelW - font.width(cdTxt) - 8, nextY, 0xFFE066, false);
+                    int cdW = Math.round(barW * (1.0F - ClientHudState.cdRatio));
+                    g.fill(barX, nextY + 10, barX + barW, nextY + 12, 0xAA3B1C22);
+                    g.fill(barX, nextY + 10, barX + cdW, nextY + 12, 0xFF38E8FF);
+                } else {
+                    String ready = "§aSẴN SÀNG";
+                    g.drawString(font, ready, x + panelW - font.width(ready) - 8, nextY, 0x5CFF9D, false);
+                }
+                nextY += 14;
+            }
+
+            // Cảnh báo Cháy Thuật Thức (CT Burnout) nhấp nháy!
+            if (burnout) {
+                int bg = ((System.currentTimeMillis() / 220) % 2 == 0) ? 0xDD6E1008 : 0xCC420A06;
+                g.fill(barX, nextY, barX + barW, nextY + 11, bg);
+                g.drawCenteredString(font, String.format("§c⚠ BURNOUT %.1fs • [Shift+C]", ClientHudState.burnoutSeconds),
+                        barX + barW / 2, nextY + 2, 0xFFFFB0A0);
+            }
+
+            // Huy hiệu trạng thái TỰ ĐỘNG XUỐNG DÒNG trong khung panelW
+            int[] cursor = {x, y + panelH + 4};
+            int maxRight = x + panelW;
+            if (burnout) drawWrappedPill(g, font, cursor, x, maxRight, "⚠ BURNOUT", 0xFF4F0E06, 0xFFFF5A3C);
+            if (honored) drawWrappedPill(g, font, cursor, x, maxRight, "✦ HONORED ONE", 0xFF4F3804, 0xFFFFD84D);
+            if (tk) drawWrappedPill(g, font, cursor, x, maxRight, "⚡ TELEKINESIS", 0xFF0A2A55, 0xFF56B8FF);
+            if (inf) drawWrappedPill(g, font, cursor, x, maxRight, "✦ VÔ HẠ HẠN", 0xFF0A3A4D, 0xFF2BF2FF);
+            if (eyes) drawWrappedPill(g, font, cursor, x, maxRight, "👁 LỤC NHÃN", 0xFF0E2A4A, 0xFF66C7FF);
+            if (vow) drawWrappedPill(g, font, cursor, x, maxRight, "🩸 THỆ ƯỚC", 0xFF470812, 0xFFFF334B);
+            if (fb) drawWrappedPill(g, font, cursor, x, maxRight, "🌸 LẠC HOA", 0xFF3F1234, 0xFFFF88D1);
+            if (sd) drawWrappedPill(g, font, cursor, x, maxRight, "🛡 GIẢN DỊ LĐ", 0xFF0E3845, 0xFF63FFE9);
+            if (dom) drawWrappedPill(g, font, cursor, x, maxRight, "🌌 LÃNH ĐỊA", 0xFF2D0B4A, 0xFFD070FF);
+            if (wheel) drawWrappedPill(g, font, cursor, x, maxRight, "⚙ BÁNH XE", 0xFF453208, 0xFFFFD84D);
+
+            // Huy hiệu FPS / TPS / LagFix đối diện bảng HUD chính
+            int fps = mc.getFps();
+            String modeName = switch (ClientHudState.lagMode) {
+                case 0 -> "POTATO";
+                case 1 -> "ULTRA";
+                case 2 -> "AUTO";
+                default -> "HIGH";
+            };
+            String fpsColor = fps >= 50 ? "§a" : (fps >= 30 ? "§e" : "§c");
+            String perfText = fpsColor + fps + " FPS §8| §b" + String.format("%.0f TPS", ClientHudState.tps) + " §8| §a" + modeName;
+            int perfW = font.width(perfText) + 10;
+            int px = (ClientHudState.hudPos == 1) ? 8 : (w - perfW - 8);
+            int py = 8;
+            g.fill(px - 1, py - 1, px + perfW + 1, py + 14, 0x8824B8FF);
+            g.fill(px, py, px + perfW, py + 13, 0xBB090E19);
+            g.drawString(font, perfText, px + 5, py + 3, 0xFFFFFF, false);
+        }
+
+        private static void drawWrappedPill(GuiGraphics g, Font font, int[] cursor, int startX, int maxRight,
+                                            String text, int bgColor, int borderColor) {
+            int pw = font.width(text) + 8;
+            if (cursor[0] > startX && cursor[0] + pw > maxRight) {
+                cursor[0] = startX;
+                cursor[1] += 14;
+            }
+            int x = cursor[0];
+            int y = cursor[1];
+            g.fill(x, y, x + pw, y + 12, borderColor);
+            g.fill(x + 1, y + 1, x + pw - 1, y + 11, bgColor);
+            g.drawString(font, text, x + 4, y + 2, borderColor, false);
+            cursor[0] = x + pw + 4;
+        }
+    }
+
+    @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    public static class ClientForgeEvents {
+        @SubscribeEvent
+        public static void onClientTick(TickEvent.ClientTickEvent event) {
+            if (event.phase != TickEvent.Phase.END) {
+                return;
+            }
+            ClientHudState.smoothCe += (ClientHudState.ce - ClientHudState.smoothCe) * 0.28F;
+            if (ClientHudState.flashTicks > 0) {
+                ClientHudState.flashTicks--;
+            }
+            if (ClientHudState.cutsceneTicks > 0) {
+                ClientHudState.cutsceneTicks--;
+            }
+
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.screen != null) {
+                return;
+            }
+            boolean shift = mc.player.isShiftKeyDown();
+            while (ClientModEvents.KEY_INFINITY.consumeClick()) {
+                NETWORK.sendToServer(new GojoKeyActionPacket(KEY_ACTION_INFINITY, shift));
+            }
+            while (ClientModEvents.KEY_CHANT.consumeClick()) {
+                NETWORK.sendToServer(new GojoKeyActionPacket(KEY_ACTION_CHANT, shift));
+            }
+            while (ClientModEvents.KEY_RCT.consumeClick()) {
+                NETWORK.sendToServer(new GojoKeyActionPacket(KEY_ACTION_RCT, shift));
+            }
+            while (ClientModEvents.KEY_CYCLE.consumeClick()) {
+                NETWORK.sendToServer(new GojoKeyActionPacket(KEY_ACTION_CYCLE_LIMITLESS, shift));
+            }
+            while (ClientModEvents.KEY_BLINK.consumeClick()) {
+                NETWORK.sendToServer(new GojoKeyActionPacket(KEY_ACTION_BLINK, shift));
+            }
+        }
+    }
+
+    // ========================================================================
+    // CÁC LỚP DỮ LIỆU NỘI BỘ
+    // ========================================================================
+
+    private static class EnergyOrb {
+        enum Type { BLUE, MAX_BLUE, RED_HOMING, PURPLE, PURPLE_NUKE }
+
+        final Type type;
+        final ServerLevel level;
+        final UUID ownerId;
+        Vec3 pos;
+        Vec3 velocity;
+        int age = 0;
+        final int maxAge;
+        final float damageMultiplier;
+        final boolean amplified;
+
+        EnergyOrb(Type type, ServerLevel level, UUID ownerId, Vec3 pos, Vec3 velocity,
+                  int maxAge, float damageMultiplier, boolean amplified) {
+            this.type = type;
+            this.level = level;
+            this.ownerId = ownerId;
+            this.pos = pos;
+            this.velocity = velocity;
+            this.maxAge = maxAge;
+            this.damageMultiplier = damageMultiplier;
+            this.amplified = amplified;
+        }
+    }
+
+    private static class ShockwaveRing {
+        final ServerLevel level;
+        final Vec3 center;
+        final ParticleOptions particle;
+        final double startRadius;
+        final double endRadius;
+        final int duration;
+        int age = 0;
+
+        ShockwaveRing(ServerLevel level, Vec3 center, ParticleOptions particle,
+                      double startRadius, double endRadius, int duration) {
+            this.level = level;
+            this.center = center;
+            this.particle = particle;
+            this.startRadius = startRadius;
+            this.endRadius = endRadius;
+            this.duration = duration;
+        }
+    }
+
+    private static class BarrageTask {
+        final ServerLevel level;
+        final UUID playerId;
+        final UUID targetId;
+        final float damageMultiplier;
+        int ticks = 0;
+        int step = 0;
+
+        BarrageTask(ServerLevel level, UUID playerId, UUID targetId, float damageMultiplier) {
+            this.level = level;
+            this.playerId = playerId;
+            this.targetId = targetId;
+            this.damageMultiplier = damageMultiplier;
+        }
+    }
+
+    private static class BossTracker {
+        final ServerLevel level;
+        final UUID entityId;
+        final CurseType type;
+        final ServerBossEvent bossBar;
+        long nextSkillTick;
+        boolean phase2 = false;
+        float stagger = 0.0F;
+        long staggeredUntil = 0L;
+        String lastDamageType = "";
+        final List<UUID> summons = new ArrayList<>();
+        final Map<String, Integer> adaptationHits = new ConcurrentHashMap<>();
+
+        BossTracker(ServerLevel level, UUID entityId, CurseType type, ServerBossEvent bossBar, long nextSkillTick) {
+            this.level = level;
+            this.entityId = entityId;
+            this.type = type;
+            this.bossBar = bossBar;
+            this.nextSkillTick = nextSkillTick;
+        }
+    }
+
+    private static class DomainInstance {
+        final ServerLevel level;
+        final UUID ownerId;
+        final BlockPos center;
+        final int radius;
+        final long expireTick;
+        final Queue<BlockPos> buildQueue;
+        final Map<BlockPos, BlockState> savedBlocks = new HashMap<>();
+        final boolean isBasketball;
+        int clashAdvantage = 15;
+
+        DomainInstance(ServerLevel level, UUID ownerId, BlockPos center, int radius,
+                       long expireTick, Queue<BlockPos> buildQueue, boolean isBasketball) {
+            this.level = level;
+            this.ownerId = ownerId;
+            this.center = center;
+            this.radius = radius;
+            this.expireTick = expireTick;
+            this.buildQueue = buildQueue;
+            this.isBasketball = isBasketball;
+        }
+    }
+
+    private static class TelekinesisTask {
+        final ServerLevel level;
+        final UUID ownerId;
+        final UUID targetId;
+        final float damageMultiplier;
+        int holdTicks = 0;
+        int throwTicks = 0;
+        boolean thrown = false;
+        Vec3 throwDir = Vec3.ZERO;
+
+        TelekinesisTask(ServerLevel level, UUID ownerId, UUID targetId, float damageMultiplier) {
+            this.level = level;
+            this.ownerId = ownerId;
+            this.targetId = targetId;
+            this.damageMultiplier = damageMultiplier;
+        }
+    }
+
+    private static class HitstopTask {
+        final ServerLevel level;
+        final Vec3 center;
+        final UUID attackerId;
+        final double radius;
+        int ticksLeft;
+
+        HitstopTask(ServerLevel level, Vec3 center, UUID attackerId, double radius, int ticksLeft) {
+            this.level = level;
+            this.center = center;
+            this.attackerId = attackerId;
+            this.radius = radius;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+
+    private static class TargetScanCache {
+        final String name;
+        final float hpRatio;
+        final String info;
+        final int stagger;
+        final long updatedTick;
+
+        TargetScanCache(String name, float hpRatio, String info, int stagger, long updatedTick) {
+            this.name = name;
+            this.hpRatio = hpRatio;
+            this.info = info;
+            this.stagger = stagger;
+            this.updatedTick = updatedTick;
+        }
+    }
+
+    private static class BossShrineDomain {
+        final ServerLevel level;
+        final UUID bossId;
+        final BlockPos center;
+        final double radius;
+        final long expireTick;
+
+        BossShrineDomain(ServerLevel level, UUID bossId, BlockPos center, double radius, long expireTick) {
+            this.level = level;
+            this.bossId = bossId;
+            this.center = center;
+            this.radius = radius;
+            this.expireTick = expireTick;
+        }
+    }
+
+    private static class ShibuyaRaid {
+        final ServerLevel level;
+        final UUID ownerId;
+        final ServerBossEvent bar;
+        final boolean isShinjuku;
+        int wave = 1;
+        final List<UUID> waveEntities = new ArrayList<>();
+
+        ShibuyaRaid(ServerLevel level, UUID ownerId, ServerBossEvent bar, boolean isShinjuku) {
+            this.level = level;
+            this.ownerId = ownerId;
+            this.bar = bar;
+            this.isShinjuku = isShinjuku;
+        }
+    }
+
+    private static class DomainRestoreJob {
+        final ServerLevel level;
+        final Queue<Map.Entry<BlockPos, BlockState>> entries;
+
+        DomainRestoreJob(ServerLevel level, Map<BlockPos, BlockState> savedBlocks) {
+            this.level = level;
+            this.entries = new ArrayDeque<>(savedBlocks.entrySet());
+        }
+
+        boolean step(int budget) {
+            int done = 0;
+            while (!entries.isEmpty() && done < budget) {
+                Map.Entry<BlockPos, BlockState> e = entries.poll();
+                level.setBlock(e.getKey(), e.getValue(), DOMAIN_BLOCK_FLAGS);
+                done++;
+            }
+            return entries.isEmpty();
+        }
+
+        void restoreAllNow() {
+            while (!entries.isEmpty()) {
+                Map.Entry<BlockPos, BlockState> e = entries.poll();
+                level.setBlock(e.getKey(), e.getValue(), DOMAIN_BLOCK_FLAGS);
+            }
+        }
+    }
+}
