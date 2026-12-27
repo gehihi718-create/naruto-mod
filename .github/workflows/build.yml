@@ -13,7 +13,7 @@ jobs:
         env:
           HOST: "maven.minecraftforge.net"
           REPO: "net/minecraftforge/forge"
-          VER: "1.20.1-47.4.32"
+          VER: "1.20.1-47.3.0"
         run: |
           curl -fL -o mdk.zip "https://${HOST}/${REPO}/${VER}/forge-${VER}-mdk.zip"
           unzip -q mdk.zip -d mdk_temp
