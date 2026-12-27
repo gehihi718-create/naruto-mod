@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "GSG",
+    " S "
+  ],
+  "key": {
+    "G": {
+      "item": "minecraft:gold_block"
+    },
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    }
+  },
+  "result": {
+    "item": "gojojjk:executioner_sword",
+    "count": 1
+  }
+}

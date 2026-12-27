@@ -454,6 +454,14 @@ public class GojoVfxRenderer {
                 drawFlatRing(buf, mat, fx, fy + 0.14F, fz, 1.3F, 1.7F, 24, 0x45FF88, 0.56F);
                 drawFlatRing(buf, mat, fx, fy + h + 0.25F, fz, 0.65F, 0.92F, 18, 0xFFE97A, 0.72F);
                 rendered++;
+            } else if (name.contains("YUTA")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.25F, 1.62F, 24, 0xF472B6, 0.62F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.6F, fz, 1.55F, 0.06F, 22, 0.55F, time * 0.10F, 0xFFFFFF, 0.66F);
+                rendered++;
+            } else if (name.contains("MAKI")) {
+                drawFlatRing(buf, mat, fx, fy + 0.12F, fz, 1.15F, 1.48F, 22, 0x22C55E, 0.62F);
+                drawTiltedRing(buf, mat, fx, fy + h * 0.52F, fz, 1.38F, 0.05F, 20, -0.45F, time * 0.14F, 0x86EFAC, 0.58F);
+                rendered++;
             } else if (name.contains("MAHITO") || name.contains("HANAMI") || name.contains("CHOSO")
                     || name.contains("NAOYA") || name.contains("TOJI")) {
                 int col = name.contains("MAHITO") ? 0xB84DFF

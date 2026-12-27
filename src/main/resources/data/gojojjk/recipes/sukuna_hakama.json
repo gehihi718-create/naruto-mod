@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SRS",
+    "W W",
+    "R R"
+  ],
+  "key": {
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    },
+    "W": {
+      "item": "minecraft:black_wool"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "item": "gojojjk:sukuna_hakama",
+    "count": 1
+  }
+}

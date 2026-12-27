@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "R R",
+    "S S"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    }
+  },
+  "result": {
+    "item": "gojojjk:sukuna_sandals",
+    "count": 1
+  }
+}

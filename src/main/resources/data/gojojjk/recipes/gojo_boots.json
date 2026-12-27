@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "W W",
+    "S S"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:black_wool"
+    },
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    }
+  },
+  "result": {
+    "item": "gojojjk:gojo_boots",
+    "count": 1
+  }
+}

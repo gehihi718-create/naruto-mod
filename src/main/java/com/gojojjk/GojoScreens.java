@@ -69,7 +69,7 @@ public class GojoScreens {
         private static final int PANEL_H = 228;
         private int tab = 0;
 
-        private static final String[] TABS = {"Nhân Vật", "Cốt Truyện", "Tháp & Boss", "Hồ Sơ"};
+        private static final String[] TABS = {"Nhân Vật", "Cốt Truyện", "Tháp & Boss", "Bản Đồ", "Hồ Sơ"};
         private static final String[] STORY_TITLES = {
                 "Thai Nguyền", "Sát Thủ Toji", "Rừng Đêm", "Biến Cố Shibuya",
                 "Tử Diệt Hồi Du", "Shinjuku 3v1", "Vua Lời Nguyền"
@@ -85,6 +85,8 @@ public class GojoScreens {
                 {"kashimo", "Kashimo", "400 HP", "0xFF38BDF8"},
                 {"kenjaku", "Kenjaku", "420 HP", "0xFFA855F7"},
                 {"agito", "Agito", "360 HP", "0xFF4ADE80"},
+                {"yuta", "Yuta", "460 HP", "0xFFF472B6"},
+                {"maki", "Maki", "420 HP", "0xFF22C55E"},
                 {"mahoraga", "Mahoraga", "480 HP", "0xFFFFD84D"},
                 {"sukuna", "Sukuna", "550 HP", "0xFFFF2842"},
                 {"heian", "Heian 4 Tay", "750 HP", "0xFFFF0F2F"},
@@ -129,10 +131,10 @@ public class GojoScreens {
             g.fill(closeX, closeY, closeX + 15, closeY + 15, closeHov ? 0xCCDC2626 : 0x991E293B);
             g.drawCenteredString(font, "§f×", closeX + 8, closeY + 3, 0xFFFFFF);
 
-            // 4 Tabs
+            // 5 Tabs
             int tabY = py + 28;
-            int tabW = (PANEL_W - 20 - 9) / 4;
-            for (int i = 0; i < 4; i++) {
+            int tabW = (PANEL_W - 20 - 12) / 5;
+            for (int i = 0; i < 5; i++) {
                 int tx = px + 10 + i * (tabW + 3);
                 boolean active = (tab == i);
                 boolean hov = inRect(mx, my, tx, tabY, tabW, 18);
@@ -145,6 +147,7 @@ public class GojoScreens {
                 case 0 -> renderVesselTab(g, px, bodyY, mx, my, sukuna);
                 case 1 -> renderStoryTab(g, px, bodyY, mx, my, accent);
                 case 2 -> renderArenaTab(g, px, bodyY, mx, my, accent);
+                case 3 -> renderMapTab(g, px, bodyY, mx, my, accent);
                 default -> renderStatsTab(g, px, bodyY, accent);
             }
             super.render(g, mx, my, partialTick);
@@ -263,10 +266,10 @@ public class GojoScreens {
                 g.drawCenteredString(font, "§7" + mSubs[i], x + mw / 2, by + 20, 0xCBD5E1);
             }
 
-            g.drawString(font, "§7Triệu hồi Boss Đặc Cấp:", px + 12, by + 40, 0x94A3B8, false);
-            int cols = 4;
-            int bw = (PANEL_W - 20 - 12) / cols;
-            int bh = 24;
+            g.drawString(font, "§7Triệu hồi Boss Đặc Cấp (15 nhân vật 3D):", px + 12, by + 40, 0x94A3B8, false);
+            int cols = 5;
+            int bw = (PANEL_W - 20 - 16) / cols;
+            int bh = 28;
             int sy = by + 52;
             for (int i = 0; i < BOSS_LIST.length; i++) {
                 int r = i / cols;
@@ -276,9 +279,42 @@ public class GojoScreens {
                 boolean hov = inRect(mx, my, x, y, bw, bh);
                 int col = Integer.parseUnsignedInt(BOSS_LIST[i][3].substring(2), 16);
                 drawCard(g, x, y, bw, bh, hov, false, col, 0xDD09101E);
-                g.drawString(font, "§f" + BOSS_LIST[i][1], x + 5, y + 4, 0xFFFFFF, false);
-                g.drawString(font, "§7" + BOSS_LIST[i][2], x + 5, y + 14, 0x94A3B8, false);
+                g.drawString(font, "§f" + BOSS_LIST[i][1], x + 5, y + 5, 0xFFFFFF, false);
+                g.drawString(font, "§7" + BOSS_LIST[i][2], x + 5, y + 16, 0x94A3B8, false);
             }
+        }
+
+        private void renderMapTab(GuiGraphics g, int px, int by, int mx, int my, int accent) {
+            g.drawString(font, "§7Dịch chuyển nhanh tới 4 Bản Đồ JJK (tự lưu vị trí nhà Sinh Tồn!)", px + 12, by, 0xCBD5E1, false);
+            String[][] maps = {
+                    {"§d🏙 Ngã Tư Shibuya", "Đường phố neon & tòa nhà", "0xFFB83BFF"},
+                    {"§b⛩ Trường Chú Thuật", "Võ đường, Đền & Bàn Rèn", "0xFF2CE8FF"},
+                    {"§c🌋 Chiến Trường Shinjuku", "Đấu trường đổ nát 3v1", "0xFFFF243C"},
+                    {"§4🩸 Miếu Phục Ma", "Hồ dung nham & Torii đỏ", "0xFFFF4D2E"},
+            };
+            int mw = (PANEL_W - 26) / 2;
+            int mh = 46;
+            int sy = by + 14;
+            for (int i = 0; i < 4; i++) {
+                int x = px + 10 + (i % 2) * (mw + 6);
+                int y = sy + (i / 2) * (mh + 8);
+                boolean hov = inRect(mx, my, x, y, mw, mh);
+                int col = Integer.parseUnsignedInt(maps[i][2].substring(2), 16);
+                drawCard(g, x, y, mw, mh, hov, false, col, 0xDD0B1222);
+                g.drawString(font, maps[i][0], x + 10, y + 10, 0xFFFFFF, true);
+                g.drawString(font, "§7" + maps[i][1], x + 10, y + 25, 0xCBD5E1, false);
+            }
+            int uy = sy + 2 * (mh + 8) + 6;
+            boolean homeHov = inRect(mx, my, px + 10, uy, mw, 28);
+            drawCard(g, px + 10, uy, mw, 28, homeHov, false, 0xFF34D399, 0xDD091A16);
+            g.drawCenteredString(font, "§a§l🏠 VỀ NHÀ (Sinh Tồn)", px + 10 + mw / 2, uy + 10, 0xFFFFFF);
+
+            boolean shHov = inRect(mx, my, px + 16 + mw, uy, mw, 28);
+            drawCard(g, px + 16 + mw, uy, mw, 28, shHov, false, 0xFFFFD84D, 0xDD1A1408);
+            g.drawCenteredString(font, "§e§l⛩ TẠO MIẾU KHO BÁU", px + 16 + mw + mw / 2, uy + 10, 0xFFFFFF);
+
+            g.drawCenteredString(font, "§8Khám phá Sinh Tồn: Cứ đi xa 240 block tự sinh Miếu Kho Báu + Boss canh!",
+                    px + PANEL_W / 2, uy + 38, 0x64748B);
         }
 
         private void renderStatsTab(GuiGraphics g, int px, int by, int accent) {
@@ -334,10 +370,10 @@ public class GojoScreens {
                 return true;
             }
 
-            // Tabs
+            // 5 Tabs
             int tabY = py + 28;
-            int tabW = (PANEL_W - 20 - 9) / 4;
-            for (int i = 0; i < 4; i++) {
+            int tabW = (PANEL_W - 20 - 12) / 5;
+            for (int i = 0; i < 5; i++) {
                 int tx = px + 10 + i * (tabW + 3);
                 if (inRect(mx, my, tx, tabY, tabW, 18)) {
                     tab = i;
@@ -410,9 +446,9 @@ public class GojoScreens {
                         return true;
                     }
                 }
-                int cols = 4;
-                int bw = (PANEL_W - 20 - 12) / cols;
-                int bh = 24;
+                int cols = 5;
+                int bw = (PANEL_W - 20 - 16) / cols;
+                int bh = 28;
                 int sy = bodyY + 52;
                 for (int i = 0; i < BOSS_LIST.length; i++) {
                     int x = px + 10 + (i % cols) * (bw + 4);
@@ -423,6 +459,33 @@ public class GojoScreens {
                         this.onClose();
                         return true;
                     }
+                }
+            } else if (tab == 3) {
+                int mw = (PANEL_W - 26) / 2;
+                int mh = 46;
+                int sy = bodyY + 14;
+                for (int i = 0; i < 4; i++) {
+                    int x = px + 10 + (i % 2) * (mw + 6);
+                    int y = sy + (i / 2) * (mh + 8);
+                    if (inRect(mx, my, x, y, mw, mh)) {
+                        sendMenu(GojoJJKMod.MENU_WARP_MAP, i + 1, "");
+                        playChime(1.15F);
+                        this.onClose();
+                        return true;
+                    }
+                }
+                int uy = sy + 2 * (mh + 8) + 6;
+                if (inRect(mx, my, px + 10, uy, mw, 28)) {
+                    sendMenu(GojoJJKMod.MENU_RETURN_HOME, 0, "");
+                    playClick();
+                    this.onClose();
+                    return true;
+                }
+                if (inRect(mx, my, px + 16 + mw, uy, mw, 28)) {
+                    sendMenu(GojoJJKMod.MENU_SPAWN_SHRINE_HERE, 0, "");
+                    playChime(1.0F);
+                    this.onClose();
+                    return true;
                 }
             }
             return super.mouseClicked(mx, my, button);

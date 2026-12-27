@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RSR",
+    " S ",
+    "RSR"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:red_dye"
+    },
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    }
+  },
+  "result": {
+    "item": "gojojjk:playful_cloud",
+    "count": 1
+  }
+}

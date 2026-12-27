@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "SDS",
+    "WWW"
+  ],
+  "key": {
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    },
+    "W": {
+      "item": "minecraft:black_wool"
+    }
+  },
+  "result": {
+    "item": "gojojjk:gojo_chestplate",
+    "count": 1
+  }
+}

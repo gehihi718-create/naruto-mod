@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "  S",
+    " S ",
+    "WO "
+  ],
+  "key": {
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
+    }
+  },
+  "result": {
+    "item": "gojojjk:split_soul_katana",
+    "count": 1
+  }
+}

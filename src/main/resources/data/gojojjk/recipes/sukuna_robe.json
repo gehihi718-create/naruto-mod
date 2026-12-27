@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "S S",
+    "WRW",
+    "WUW"
+  ],
+  "key": {
+    "S": {
+      "item": "gojojjk:cursed_shard"
+    },
+    "W": {
+      "item": "minecraft:white_wool"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "U": {
+      "item": "minecraft:netherite_ingot"
+    }
+  },
+  "result": {
+    "item": "gojojjk:sukuna_robe",
+    "count": 1
+  }
+}

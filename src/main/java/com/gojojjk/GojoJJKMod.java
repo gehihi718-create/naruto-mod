@@ -144,10 +144,10 @@ import java.util.function.Supplier;
 public class GojoJJKMod {
 
     public static final String MODID = "gojojjk";
-    private static final String PROTOCOL_VERSION = "70";
+    private static final String PROTOCOL_VERSION = "80";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "hud_sync_v70"),
+            new ResourceLocation(MODID, "hud_sync_v80"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -194,6 +194,9 @@ public class GojoJJKMod {
     static final int MENU_TOGGLE_HUD_POS = 11;
     static final int MENU_CYCLE_LAG_MODE = 12;
     static final int MENU_GIVE_KIT = 13;
+    static final int MENU_WARP_MAP = 14;
+    static final int MENU_RETURN_HOME = 15;
+    static final int MENU_SPAWN_SHRINE_HERE = 16;
 
     // Định danh kỹ năng & trang bị Satoru Gojo v5.0
     private static final String SKILL_LIMITLESS = "limitless_catalyst";
@@ -451,7 +454,73 @@ public class GojoJJKMod {
                     "§7Chuột phải để mở nhận ngẫu nhiên §cNgón Tay Sukuna§7, §bChú Cụ Đặc Cấp§7",
                     "§7hoặc tinh hoa §e+200 XP Chú Thuật§7!"));
 
-    // Tab sáng tạo chứa đủ 19 vật phẩm thật có hình ảnh 128x128 HD
+    // ===== v8.0.0: NGUYÊN LIỆU CHẾ TẠO, 5 VŨ KHÍ ĐẶC CẤP & 2 BỘ GIÁP 3D =====
+    private static final ArmorMaterial GOJO_UNIFORM_MATERIAL = new ArmorMaterial() {
+        @Override public int getDurabilityForType(ArmorItem.Type type) { return 0; }
+        @Override public int getDefenseForType(ArmorItem.Type type) { return switch (type) { case HELMET -> 5; case CHESTPLATE -> 9; case LEGGINGS -> 7; case BOOTS -> 4; }; }
+        @Override public int getEnchantmentValue() { return 25; }
+        @Override public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_NETHERITE; }
+        @Override public Ingredient getRepairIngredient() { return Ingredient.of(REG_CURSED_SHARD.get()); }
+        @Override public String getName() { return MODID + ":gojo_uniform"; }
+        @Override public float getToughness() { return 3.0F; }
+        @Override public float getKnockbackResistance() { return 0.15F; }
+    };
+
+    private static final ArmorMaterial SUKUNA_ROBE_MATERIAL = new ArmorMaterial() {
+        @Override public int getDurabilityForType(ArmorItem.Type type) { return 0; }
+        @Override public int getDefenseForType(ArmorItem.Type type) { return switch (type) { case HELMET -> 5; case CHESTPLATE -> 10; case LEGGINGS -> 7; case BOOTS -> 4; }; }
+        @Override public int getEnchantmentValue() { return 25; }
+        @Override public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_GOLD; }
+        @Override public Ingredient getRepairIngredient() { return Ingredient.of(REG_CURSED_SHARD.get()); }
+        @Override public String getName() { return MODID + ":sukuna_robe"; }
+        @Override public float getToughness() { return 3.5F; }
+        @Override public float getKnockbackResistance() { return 0.2F; }
+    };
+
+    public static final RegistryObject<Item> REG_CURSED_SHARD = ITEMS.register("cursed_shard",
+            () -> new GojoSkillItem("cursed_shard", true,
+                    "§dMảnh Chú Lực Tinh Khiết",
+                    "§7Rơi từ mọi Chú Linh / Miếu Kho Báu sinh tồn.",
+                    "§eDùng trên Bàn Chế Tạo để rèn Vũ Khí & Giáp JJK!"));
+
+    public static final RegistryObject<Item> REG_PLAYFUL_CLOUD = ITEMS.register("playful_cloud",
+            () -> new JjkCursedWeaponItem("playful_cloud", Tiers.NETHERITE, 7, -2.1F,
+                    "§cChú Cụ Đặc Cấp: Du Vân (Tam Tiết Côn)",
+                    "§7Chuột phải: §cXoay 360° Đập Nát (+45 Stagger Boss)!"));
+    public static final RegistryObject<Item> REG_SPLIT_SOUL_KATANA = ITEMS.register("split_soul_katana",
+            () -> new JjkCursedWeaponItem("split_soul_katana", Tiers.NETHERITE, 6, -1.9F,
+                    "§dChú Cụ Đặc Cấp: Thích Hồn Đao",
+                    "§7Chuột phải: §5Lướt Trảm Linh Hồn (xuyên giáp)!"));
+    public static final RegistryObject<Item> REG_DRAGON_BONE = ITEMS.register("dragon_bone",
+            () -> new JjkCursedWeaponItem("dragon_bone", Tiers.NETHERITE, 9, -2.5F,
+                    "§6Chú Cụ Đặc Cấp: Long Cốt",
+                    "§7Chuột phải: §ePhóng Phản Lực & Nện Nổ Động Năng!"));
+    public static final RegistryObject<Item> REG_KAMUTOKE = ITEMS.register("kamutoke",
+            () -> new JjkCursedWeaponItem("kamutoke", Tiers.NETHERITE, 5, -1.7F,
+                    "§bChú Cụ Heian: Thần Vũ Giải",
+                    "§7Chuột phải: §bGiáng 3 Tia Sét 3D Xuống Mục Tiêu!"));
+    public static final RegistryObject<Item> REG_EXECUTIONER_SWORD = ITEMS.register("executioner_sword",
+            () -> new JjkCursedWeaponItem("executioner_sword", Tiers.NETHERITE, 8, -2.0F,
+                    "§eKiếm Pháp Quan: Trảm Tử Hình",
+                    "§7Chuột phải: §eSóng Phán Quyết (x2.2 DMG khi Boss Choáng)!"));
+
+    public static final RegistryObject<Item> REG_GOJO_CHEST = ITEMS.register("gojo_chestplate",
+            () -> new JjkArmorItem(GOJO_UNIFORM_MATERIAL, ArmorItem.Type.CHESTPLATE, "§bĐồng Phục Satoru Gojo (Bộ 4 món: Hồi CE x2, +15% DMG, Miễn rơi)"));
+    public static final RegistryObject<Item> REG_GOJO_LEGS = ITEMS.register("gojo_leggings",
+            () -> new JjkArmorItem(GOJO_UNIFORM_MATERIAL, ArmorItem.Type.LEGGINGS, "§bQuần Chú Thuật Satoru Gojo"));
+    public static final RegistryObject<Item> REG_GOJO_BOOTS = ITEMS.register("gojo_boots",
+            () -> new JjkArmorItem(GOJO_UNIFORM_MATERIAL, ArmorItem.Type.BOOTS, "§bGiày Chú Thuật Satoru Gojo"));
+
+    public static final RegistryObject<Item> REG_SUKUNA_CROWN = ITEMS.register("sukuna_crown",
+            () -> new JjkArmorItem(SUKUNA_ROBE_MATERIAL, ArmorItem.Type.HELMET, "§cVương Miện Sukuna (Bộ 4 món: +20% DMG, Hút 3 HP, Kháng lửa)"));
+    public static final RegistryObject<Item> REG_SUKUNA_ROBE = ITEMS.register("sukuna_robe",
+            () -> new JjkArmorItem(SUKUNA_ROBE_MATERIAL, ArmorItem.Type.CHESTPLATE, "§cKimono Ryomen Sukuna"));
+    public static final RegistryObject<Item> REG_SUKUNA_HAKAMA = ITEMS.register("sukuna_hakama",
+            () -> new JjkArmorItem(SUKUNA_ROBE_MATERIAL, ArmorItem.Type.LEGGINGS, "§cHakama Ryomen Sukuna"));
+    public static final RegistryObject<Item> REG_SUKUNA_SANDALS = ITEMS.register("sukuna_sandals",
+            () -> new JjkArmorItem(SUKUNA_ROBE_MATERIAL, ArmorItem.Type.BOOTS, "§cDép Gỗ Vua Lời Nguyền"));
+
+    // Tab sáng tạo chứa toàn bộ 32 vật phẩm JJK v8.0.0 HD
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
@@ -460,7 +529,21 @@ public class GojoJJKMod {
                     .title(Component.translatable("itemGroup.gojojjk.gojo_tab"))
                     .icon(() -> new ItemStack(REG_PURPLE.get()))
                     .displayItems((params, output) -> {
+                        output.accept(new ItemStack(REG_CURSED_SHARD.get()));
                         output.accept(createGojoBlindfold());
+                        output.accept(new ItemStack(REG_GOJO_CHEST.get()));
+                        output.accept(new ItemStack(REG_GOJO_LEGS.get()));
+                        output.accept(new ItemStack(REG_GOJO_BOOTS.get()));
+                        output.accept(new ItemStack(REG_SUKUNA_CROWN.get()));
+                        output.accept(new ItemStack(REG_SUKUNA_ROBE.get()));
+                        output.accept(new ItemStack(REG_SUKUNA_HAKAMA.get()));
+                        output.accept(new ItemStack(REG_SUKUNA_SANDALS.get()));
+                        output.accept(new ItemStack(REG_INVERTED_SPEAR.get()));
+                        output.accept(new ItemStack(REG_PLAYFUL_CLOUD.get()));
+                        output.accept(new ItemStack(REG_SPLIT_SOUL_KATANA.get()));
+                        output.accept(new ItemStack(REG_DRAGON_BONE.get()));
+                        output.accept(new ItemStack(REG_KAMUTOKE.get()));
+                        output.accept(new ItemStack(REG_EXECUTIONER_SWORD.get()));
                         output.accept(createGojoItem(SKILL_LIMITLESS));
                         output.accept(createGojoItem(SKILL_INFINITY));
                         output.accept(createGojoItem(SKILL_SIX_EYES));
@@ -475,7 +558,6 @@ public class GojoJJKMod {
                         output.accept(createGojoItem(SKILL_BINDING_VOW));
                         output.accept(createGojoItem(SKILL_PRISON_REALM));
                         output.accept(createGojoItem(SKILL_DOMAIN));
-                        output.accept(new ItemStack(REG_INVERTED_SPEAR.get()));
                         output.accept(new ItemStack(REG_MAHORAGA_WHEEL.get()));
                         output.accept(new ItemStack(REG_SUKUNA_FINGER.get()));
                         output.accept(new ItemStack(REG_CURSED_CHEST.get()));
@@ -548,6 +630,7 @@ public class GojoJJKMod {
     public GojoJJKMod() {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(modBus);
+        JjkEntities.ENTITIES.register(modBus);
         CREATIVE_TABS.register(modBus);
         NETWORK.registerMessage(0, GojoHudSyncPacket.class,
                 GojoHudSyncPacket::encode, GojoHudSyncPacket::decode, GojoHudSyncPacket::handle);
@@ -627,6 +710,43 @@ public class GojoJJKMod {
             tooltip.add(Component.literal("§bChú Cụ Đặc Cấp của Toji Fushiguro"));
             tooltip.add(Component.literal("§7Đánh trúng Boss: §cPhá giáp phép, cắt hồi chiêu & xuyên Thích Nghi Mahoraga§7!"));
             tooltip.add(Component.literal("§aGây thêm +10 sát thương chuẩn Chú Lực mỗi nhát chém."));
+        }
+    }
+
+    public static class JjkCursedWeaponItem extends SwordItem {
+        final String weaponId;
+        private final String line1, line2;
+
+        public JjkCursedWeaponItem(String weaponId, Tiers tier, int atk, float spd, String line1, String line2) {
+            super(tier, atk, spd, new Item.Properties().stacksTo(1).fireResistant());
+            this.weaponId = weaponId;
+            this.line1 = line1;
+            this.line2 = line2;
+        }
+
+        @Override public boolean isFoil(ItemStack stack) { return true; }
+
+        @Override
+        public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+            tooltip.add(Component.literal(line1));
+            tooltip.add(Component.literal(line2));
+            tooltip.add(Component.literal("§8Chế tạo trên Bàn Chế Tạo bằng Mảnh Chú Lực!"));
+        }
+    }
+
+    public static class JjkArmorItem extends ArmorItem {
+        private final String lore;
+
+        public JjkArmorItem(ArmorMaterial mat, Type type, String lore) {
+            super(mat, type, new Item.Properties().stacksTo(1).fireResistant());
+            this.lore = lore;
+        }
+
+        @Override public boolean isFoil(ItemStack stack) { return true; }
+
+        @Override
+        public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+            tooltip.add(Component.literal(lore));
         }
     }
 
@@ -744,6 +864,20 @@ public class GojoJJKMod {
             case SKILL_CURSED_CHEST -> "Rương Đặc Cấp";
             default -> "";
         };
+    }
+
+    private static boolean hasFullGojoArmor(Player player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).is(REG_BLINDFOLD.get())
+                && player.getItemBySlot(EquipmentSlot.CHEST).is(REG_GOJO_CHEST.get())
+                && player.getItemBySlot(EquipmentSlot.LEGS).is(REG_GOJO_LEGS.get())
+                && player.getItemBySlot(EquipmentSlot.FEET).is(REG_GOJO_BOOTS.get());
+    }
+
+    private static boolean hasFullSukunaArmor(Player player) {
+        return player.getItemBySlot(EquipmentSlot.HEAD).is(REG_SUKUNA_CROWN.get())
+                && player.getItemBySlot(EquipmentSlot.CHEST).is(REG_SUKUNA_ROBE.get())
+                && player.getItemBySlot(EquipmentSlot.LEGS).is(REG_SUKUNA_HAKAMA.get())
+                && player.getItemBySlot(EquipmentSlot.FEET).is(REG_SUKUNA_SANDALS.get());
     }
 
     private static boolean isWearingBlindfold(Player player) {
@@ -1007,7 +1141,7 @@ public class GojoJJKMod {
         return true;
     }
 
-    private static CompoundTag getSurvivalData(Player player) {
+    static CompoundTag getSurvivalData(Player player) {
         CompoundTag persistent = player.getPersistentData();
         if (!persistent.contains(NBT_PLAYER_ROOT)) {
             persistent.put(NBT_PLAYER_ROOT, new CompoundTag());
@@ -1043,7 +1177,7 @@ public class GojoJJKMod {
         };
     }
 
-    private static void sendTitle(ServerPlayer player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+    static void sendTitle(ServerPlayer player, String title, String subtitle, int fadeIn, int stay, int fadeOut) {
         player.connection.send(new ClientboundSetTitlesAnimationPacket(fadeIn, stay, fadeOut));
         player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
         player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
@@ -1444,6 +1578,9 @@ public class GojoJJKMod {
                     giveIfMissing(player, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
                     player.sendSystemMessage(Component.literal("§b[Gojo] §aĐã kiểm tra & cấp lại Chú Thuật Vô Hạn!"));
                 }
+                case MENU_WARP_MAP -> JjkMapBuilder.warpToMap(player, arg);
+                case MENU_RETURN_HOME -> JjkMapBuilder.returnHome(player);
+                case MENU_SPAWN_SHRINE_HERE -> JjkMapBuilder.spawnSurvivalCursedShrine(player.serverLevel(), player, true);
                 default -> { }
             }
         } catch (Exception e) {
@@ -1626,6 +1763,9 @@ public class GojoJJKMod {
                 if (event.getSource().getEntity() instanceof ServerPlayer killer) {
                     addSurvivalMasteryXp(killer, tracker.type.xpReward);
                     addComboScore(killer, tracker.type.isBoss ? 50 : 18);
+                    if (hasFullSukunaArmor(killer)) {
+                        killer.heal(3.0F);
+                    }
                     if (tracker.type.isBoss) {
                         addStat(killer, NBT_STAT_BOSSES, 1);
                         if (tracker.type == CurseType.MAHORAGA && DMG_TYPE_PURPLE.equals(tracker.lastDamageType)) {
@@ -1886,6 +2026,14 @@ public class GojoJJKMod {
     @SubscribeEvent
     public void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         ItemStack stack = event.getItemStack();
+        if (stack.getItem() instanceof JjkCursedWeaponItem cw) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+            if (!event.getLevel().isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
+                useCursedWeaponSkill(sp, cw.weaponId);
+            }
+            return;
+        }
         String skillId = getSkillId(stack);
         if (skillId.isEmpty() || ITEM_BLINDFOLD_ID.equals(skillId) || "mahoraga_wheel".equals(skillId)) {
             return;
@@ -2115,7 +2263,117 @@ public class GojoJJKMod {
     // RYOMEN SUKUNA PLAYABLE VESSEL MOVESET (5 CHIÊU 3D OPENGL)
     // ========================================================================
 
+    private static void useCursedWeaponSkill(ServerPlayer player, String weaponId) {
+        ServerLevel level = player.serverLevel();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle().normalize();
+        switch (weaponId) {
+            case "playful_cloud" -> {
+                if (!checkCooldown(player, "cw_cloud", 65) || !consumeCE(player, 20, "Du Vân")) return;
+                sendVfx(level, GojoVfxRenderer.VFX_RING, player.position().add(0, 0.9, 0), Vec3.ZERO, 0.8F, 6.8F, 0xE6192E, 0xFFD84D, 16);
+                sendVfx(level, GojoVfxRenderer.VFX_SLASH, player.position().add(0, 1.1, 0), new Vec3(player.getYRot() * 0.01745F, 0.0, 0), 3.0F, 5.8F, 0xFF2842, 0xFFE680, 14);
+                AABB area = player.getBoundingBox().inflate(6.0, 2.5, 6.0);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive())) {
+                    dealJujutsuDamage(level, t, player, 28.0F, DMG_TYPE_MELEE, false);
+                    BossTracker bt = ACTIVE_CURSES.get(t.getUUID());
+                    if (bt != null) addBossStagger(level, t, bt, 45.0F, player);
+                    Vec3 kb = t.position().subtract(player.position()).normalize();
+                    t.setDeltaMovement(kb.x * 1.9, 0.65, kb.z * 1.9);
+                    t.hurtMarked = true;
+                }
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.1F, 1.1F);
+                syncHudToClient(player, FLASH_RED, 10, CUTSCENE_NONE, 0, 0.52F, 0.10F);
+            }
+            case "split_soul_katana" -> {
+                if (!checkCooldown(player, "cw_ssk", 56) || !consumeCE(player, 22, "Thích Hồn Đao")) return;
+                Vec3 dest = eye.add(look.scale(10.0));
+                BlockHitResult hit = level.clip(new ClipContext(eye, dest, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                if (hit.getType() == HitResult.Type.BLOCK) dest = hit.getLocation().subtract(look.scale(0.8));
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, player.position().add(0, 1.0, 0), dest, 0.35F, 0.35F, 0xA83BFF, 0xFFFFFF, 12);
+                sendVfx(level, GojoVfxRenderer.VFX_SLASH, dest, new Vec3(Math.atan2(look.z, look.x), 0.35, 0), 2.2F, 5.2F, 0xC084FC, 0xFFFFFF, 14);
+                AABB area = new AABB(player.position(), dest).inflate(2.5);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive())) {
+                    t.hurt(level.damageSources().magic(), 30.0F);
+                    addComboScore(player, 18);
+                }
+                player.teleportTo(dest.x, dest.y, dest.z);
+                player.fallDistance = 0.0F;
+                level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.2F, 1.55F);
+                syncHudToClient(player, FLASH_PURPLE, 10, CUTSCENE_NONE, 0, 0.44F, 0.22F);
+            }
+            case "dragon_bone" -> {
+                if (!checkCooldown(player, "cw_db", 72) || !consumeCE(player, 24, "Long Cốt")) return;
+                player.setDeltaMovement(look.x * 2.1, 0.72, look.z * 2.1);
+                player.hurtMarked = true;
+                sendVfx(level, GojoVfxRenderer.VFX_RING, player.position().add(0, 0.6, 0), Vec3.ZERO, 0.8F, 6.2F, 0xFFAA22, 0xFFFFFF, 16);
+                AABB area = player.getBoundingBox().inflate(5.5, 3.0, 5.5);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive())) {
+                    dealJujutsuDamage(level, t, player, 32.0F, DMG_TYPE_MELEE, false);
+                    t.setDeltaMovement(look.x * 2.2, 0.8, look.z * 2.2);
+                    t.hurtMarked = true;
+                }
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.2F);
+                syncHudToClient(player, FLASH_RED, 10, CUTSCENE_NONE, 0, 0.58F, 0.20F);
+            }
+            case "kamutoke" -> {
+                if (!checkCooldown(player, "cw_kamu", 78) || !consumeCE(player, 28, "Thần Vũ Giải")) return;
+                LivingEntity target = findTargetInSight(level, player, 22.0);
+                Vec3 strike = target != null ? target.position() : eye.add(look.scale(10.0));
+                for (int i = 0; i < 3; i++) {
+                    Vec3 p = strike.add((i - 1) * 2.2, 0, (i % 2) * 1.4);
+                    sendVfx(level, GojoVfxRenderer.VFX_LIGHTNING, p.add(0, 14.0, 0), p, 2.5F, 4.0F, 0x38E8FF, 0xFFE66D, 16);
+                    sendVfx(level, GojoVfxRenderer.VFX_RING, p.add(0, 0.2, 0), Vec3.ZERO, 0.4F, 4.6F, 0xFFD84D, 0x38E8FF, 16);
+                }
+                AABB area = new AABB(strike, strike).inflate(5.5, 5.0, 5.5);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive())) {
+                    dealJujutsuDamage(level, t, player, 34.0F, DMG_TYPE_BLUE, false);
+                }
+                level.playSound(null, strike.x, strike.y, strike.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 1.2F, 1.15F);
+                syncHudToClient(player, FLASH_INFINITY, 12, CUTSCENE_NONE, 0, 0.65F, 0.14F);
+            }
+            case "executioner_sword" -> {
+                if (!checkCooldown(player, "cw_exec", 86) || !consumeCE(player, 30, "Kiếm Pháp Quan")) return;
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, eye.add(look.scale(1.0)), eye.add(look.scale(14.0)), 0.72F, 0.72F, 0xFFD84D, 0xFFFFFF, 16);
+                sendVfx(level, GojoVfxRenderer.VFX_RING, eye.add(look.scale(5.0)), Vec3.ZERO, 0.8F, 6.0F, 0xFFD84D, 0xFFFFFF, 16);
+                AABB area = new AABB(eye.add(look.scale(7.0)), eye.add(look.scale(7.0))).inflate(6.0, 3.5, 6.0);
+                for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, area, e -> e != player && e.isAlive())) {
+                    BossTracker bt = ACTIVE_CURSES.get(t.getUUID());
+                    boolean stag = bt != null && bt.staggeredUntil > level.getGameTime();
+                    float dmg = stag ? 76.0F : 32.0F;
+                    dealJujutsuDamage(level, t, player, dmg, DMG_TYPE_PURPLE, stag);
+                }
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1F, 1.65F);
+                syncHudToClient(player, FLASH_CHANT, 14, CUTSCENE_NONE, 0, 0.62F, 0.16F);
+            }
+            default -> { }
+        }
+    }
+
     private static void castSukunaDismantle(ServerPlayer player) {
+        if (player.isShiftKeyDown()) {
+            // World Cutting Slash — Trảm Kích Thế Giới!
+            if (blockIfCtBurnout(player, "Trảm Kích Thế Giới")) return;
+            if (!checkCooldown(player, SKILL_BLUE, 130) || !consumeCE(player, 68, "Trảm Kích Thế Giới")) return;
+            ServerLevel level = player.serverLevel();
+            float dmgMult = getTotalSkillDamageMultiplier(player, consumeChantMultiplier(player));
+            Vec3 eye = player.getEyePosition();
+            Vec3 look = player.getLookAngle().normalize();
+            float baseYaw = (float) Math.atan2(look.z, look.x);
+            sendVfx(level, GojoVfxRenderer.VFX_BEAM, eye.add(look.scale(1.0)), eye.add(look.scale(24.0)), 1.05F, 1.05F, 0xFFFFFF, 0xFF142E, 20);
+            sendVfx(level, GojoVfxRenderer.VFX_SLASH, eye.add(look.scale(8.5)), new Vec3(baseYaw, 0.0, 0), 4.5F, 10.5F, 0xFFFFFF, 0xFF142E, 22);
+            sendVfx(level, GojoVfxRenderer.VFX_RING, eye.add(look.scale(10.0)), Vec3.ZERO, 1.2F, 11.0F, 0xFF142E, 0xFFFFFF, 18);
+            AABB box = new AABB(eye.add(look.scale(11.0)), eye.add(look.scale(11.0))).inflate(11.5, 5.0, 11.5);
+            for (LivingEntity t : level.getEntitiesOfClass(LivingEntity.class, box, e -> e != player && e.isAlive())) {
+                Vec3 toT = t.getEyePosition().subtract(eye);
+                if (toT.length() <= 24.0 && look.dot(toT.normalize()) > 0.58) {
+                    dealJujutsuDamage(level, t, player, 64.0F * dmgMult, DMG_TYPE_PURPLE, true);
+                }
+            }
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.5F, 0.6F);
+            sendTitle(player, "§f§l⚔ TRẢM KÍCH THẾ GIỚI ⚔", "§cWorld Cutting Slash — Chém Đứt Không Gian!", 3, 38, 10);
+            syncHudToClient(player, FLASH_BLACK_FLASH, 22, CUTSCENE_SUKUNA_SHRINE, 40, 1.0F, 0.25F);
+            return;
+        }
         if (blockIfCtBurnout(player, "Giải (Dismantle)")) return;
         if (!checkCooldown(player, SKILL_BLUE, 26) || !consumeCE(player, 22, "Giải (Dismantle)")) return;
         ServerLevel level = player.serverLevel();
@@ -3163,6 +3421,10 @@ public class GojoJJKMod {
                 if (FALLING_BLOSSOM_UNTIL.getOrDefault(uuid, 0L) > now) {
                     event.setAmount(event.getAmount() * 0.35F);
                 }
+                if (hasFullGojoArmor(victim) && event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
+                    event.setCanceled(true);
+                    return;
+                }
                 // Bánh Xe Thích Nghi Mahoraga (cầm ở Offhand hoặc Mainhand)
                 if (isHoldingMahoragaWheel(victim)) {
                     if (PLAYER_WHEEL_EXPIRE.getOrDefault(uuid, 0L) < now) {
@@ -3195,6 +3457,8 @@ public class GojoJJKMod {
             if (!(event.getSource().getEntity() instanceof ServerPlayer attacker)) {
                 return;
             }
+            if (hasFullGojoArmor(attacker)) event.setAmount(event.getAmount() * 1.15F);
+            else if (hasFullSukunaArmor(attacker)) event.setAmount(event.getAmount() * 1.20F);
             if (event.getSource().getDirectEntity() != attacker || event.getEntity() == attacker) {
                 return;
             }
@@ -3321,6 +3585,19 @@ public class GojoJJKMod {
             // Cửa sổ phản đòn Hắc Thiểm khi vung tay (0.3s / 6 tick)
             if (player.swinging && player.swingTime == 1) {
                 PARRY_WINDOW_UNTIL.put(uuid, time + 6L);
+            }
+            // Full armor set passive bonuses & natural Survival Cursed Shrines
+            if (time % 40 == 0) {
+                if (hasFullGojoArmor(player)) {
+                    setCE(player, Math.min(maxCe, getCE(player) + 12));
+                    player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 0, false, false));
+                } else if (hasFullSukunaArmor(player)) {
+                    player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 60, 0, false, false));
+                    player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 60, 0, false, false));
+                }
+            }
+            if (time % 200 == 0) {
+                JjkMapBuilder.tickNaturalLandmarks(player);
             }
 
             // Trạng thái Honored One (bay lơ lửng 15s + hào quang vàng-xanh)
@@ -4171,7 +4448,7 @@ public class GojoJJKMod {
     // 17 CHÚ LINH & BOSS ĐẶC CẤP, 7 CHƯƠNG CỐT TRUYỆN & THÁP VÔ TẬN (/gojo menu)
     // ========================================================================
 
-    private enum CurseType {
+    static enum CurseType {
         FLY_HEAD("fly_head", "§5Oán Linh Cấp 3 (Cursed Fly)", false, 30.0, 5.0, 24, BossEvent.BossBarColor.PURPLE, PARTICLE_PURPLE),
         TRANSFIGURED_HUMAN("transfigured_human", "§dBiến Dị Nhân (Transfigured)", false, 45.0, 7.0, 32, BossEvent.BossBarColor.PINK, PARTICLE_PURPLE),
         BLOOD_CURSE("blood_curse", "§4Huyết Oán Linh (Blood Curse)", false, 85.0, 8.5, 48, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
@@ -4188,6 +4465,8 @@ public class GojoJJKMod {
         KENJAKU("kenjaku", "§5§l🧠 BOSS ĐẶC CẤP: KENJAKU (Trọng Lực)", true, 420.0, 13.0, 260, BossEvent.BossBarColor.PURPLE, PARTICLE_GRAVITY),
         AGITO("agito", "§a§l⚡ HỢP THÚ NGẠC THỔ: AGITO", true, 360.0, 12.0, 240, BossEvent.BossBarColor.GREEN, PARTICLE_AGITO_HEAL),
         MAHORAGA("mahoraga", "§6§l⚙ SIÊU BOSS: MAHORAGA (Thích Nghi)", true, 480.0, 14.0, 300, BossEvent.BossBarColor.YELLOW, PARTICLE_MAHORAGA_GOLD),
+        YUTA("yuta", "§d§l💍 BOSS ĐẶC CẤP: YUTA OKKOTSU (Rika)", true, 460.0, 13.5, 290, BossEvent.BossBarColor.PINK, PARTICLE_BLOSSOM),
+        MAKI("maki", "§a§l🗡 BOSS ĐẶC CẤP: MAKI ZENIN (Thiên Dữ)", true, 420.0, 14.0, 270, BossEvent.BossBarColor.GREEN, PARTICLE_AGITO_HEAL),
         SUKUNA("sukuna", "§4§l☠ SIÊU BOSS: RYOMEN SUKUNA", true, 550.0, 15.0, 340, BossEvent.BossBarColor.RED, PARTICLE_SUKUNA),
         SUKUNA_HEIAN("sukuna_heian", "§4§l☠ VUA LỜI NGUYỀN: SUKUNA HEIAN (4 TAY)", true, 750.0, 18.0, 500, BossEvent.BossBarColor.RED, PARTICLE_VOW);
 
@@ -4488,6 +4767,24 @@ public class GojoJJKMod {
                 if (target instanceof ServerPlayer sp) {
                     sp.displayClientMessage(Component.literal("§f⚠ NAOYA nạp §bMACH 3§f — Chém đúng lúc để §ePARRY PHÁ GIÁP 100%!"), true);
                 }
+            }
+            case YUTA -> {
+                // Pure Love Beam (Rika)!
+                Vec3 end = target.getEyePosition();
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, from, end, 0.95F, 0.95F, 0xF472B6, 0xFFFFFF, 18);
+                sendVfx(level, GojoVfxRenderer.VFX_RING, end, Vec3.ZERO, 0.8F, 6.2F, 0xF472B6, 0xFFFFFF, 16);
+                target.hurt(level.damageSources().magic(), 13.5F);
+                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.1F, 1.35F);
+            }
+            case MAKI -> {
+                // Supersonic Split Soul Katana Dash
+                Vec3 dir = target.position().subtract(mob.position()).normalize();
+                sendVfx(level, GojoVfxRenderer.VFX_BEAM, mob.position().add(0, 1.0, 0), target.position().add(0, 1.0, 0), 0.3F, 0.3F, 0x22C55E, 0xFFFFFF, 10);
+                sendVfx(level, GojoVfxRenderer.VFX_SLASH, target.position().add(0, 1.1, 0), new Vec3(RANDOM.nextDouble() * Math.PI * 2.0, 0.3, 0), 1.8F, 4.4F, 0x22C55E, 0xFFFFFF, 12);
+                mob.setDeltaMovement(dir.x * 1.45, 0.25, dir.z * 1.45);
+                mob.hurtMarked = true;
+                target.hurt(level.damageSources().magic(), 12.0F);
+                level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.15F, 1.4F);
             }
             case SUKUNA -> {
                 sendVfx(level, GojoVfxRenderer.VFX_BEAM, from, target.getEyePosition(), 0.35F, 0.35F, 0xE6152A, 0xFFFFFF, 10);
@@ -4881,7 +5178,7 @@ public class GojoJJKMod {
         }
     }
 
-    private static UUID spawnCurse(ServerLevel level, ServerPlayer nearPlayer, CurseType type, boolean exactInFront) {
+    static UUID spawnCurse(ServerLevel level, ServerPlayer nearPlayer, CurseType type, boolean exactInFront) {
         double x;
         double z;
         if (exactInFront) {
@@ -4897,18 +5194,20 @@ public class GojoJJKMod {
         int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z));
         double y = exactInFront ? nearPlayer.getY() : Math.max(nearPlayer.getY() - 6.0, groundY + 0.2);
 
-        Mob mob = switch (type) {
-            case FLY_HEAD, URAUME -> EntityType.STRAY.create(level);
-            case TRANSFIGURED_HUMAN, TOJI, NAOYA -> EntityType.ZOMBIE.create(level);
-            case BLOOD_CURSE, CHOSO -> EntityType.SKELETON.create(level);
-            case CURSED_WOMB -> EntityType.WITHER_SKELETON.create(level);
-            case FINGER_BEARER, SUKUNA, SUKUNA_HEIAN, MAHORAGA -> EntityType.WITHER_SKELETON.create(level);
-            case JOGO -> EntityType.BLAZE.create(level);
-            case HANAMI -> EntityType.VINDICATOR.create(level);
-            case MAHITO, KENJAKU, KASHIMO -> EntityType.EVOKER.create(level);
-            case AGITO -> EntityType.IRON_GOLEM.create(level);
-        };
+        // Spawn REAL custom humanoid JJK character entity with 64x64 anime skin!
+        JjkEntities.JjkCharacterEntity mob = JjkEntities.JJK_CHARACTER.get().create(level);
         if (mob == null) return null;
+        mob.setCharId(type.id);
+        float scale = switch (type) {
+            case MAHORAGA -> 1.48F;
+            case SUKUNA_HEIAN -> 1.28F;
+            case AGITO -> 1.32F;
+            case HANAMI -> 1.22F;
+            case FLY_HEAD -> 0.82F;
+            case JOGO -> 0.96F;
+            default -> 1.04F;
+        };
+        mob.setVisualScale(scale);
 
         mob.moveTo(x, y, z, nearPlayer.getYRot() + 180.0F, 0.0F);
         mob.setCustomName(Component.literal(type.displayName));
@@ -4924,104 +5223,48 @@ public class GojoJJKMod {
         mob.setHealth((float) type.maxHp);
         mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 24000, 0, false, false));
 
+        // Equip iconic held Cursed Weapons ONLY (no leather armor covering real anime skins!)
         switch (type) {
-            case FINGER_BEARER -> {
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x2A0918));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_SUKUNA_FINGER.get()));
-            }
-            case HANAMI -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xE8E2D0));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x264D28));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
-            }
-            case MAHITO -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x7A9CC6));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x2A2342));
-            }
+            case FINGER_BEARER -> mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_SUKUNA_FINGER.get()));
             case TOJI -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x16181F));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x1B1F2A));
-                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0xD7D9DE));
-                // Toji cầm chính cây Thiên Nghịch Mâu có texture thật!
                 mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_INVERTED_SPEAR.get()));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
             }
             case MAHORAGA -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF5F1E3));
-                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0x261B38));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_EXECUTIONER_SWORD.get()));
                 mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(REG_MAHORAGA_WHEEL.get()));
-                ItemStack blade = new ItemStack(Items.GOLDEN_SWORD);
-                blade.enchant(Enchantments.SHARPNESS, 5);
-                mob.setItemSlot(EquipmentSlot.MAINHAND, blade);
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
             }
             case SUKUNA -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xE88FA5));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF2EDE4));
-                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0x1A1114));
-                ItemStack blade = new ItemStack(Items.NETHERITE_SWORD);
-                blade.enchant(Enchantments.FIRE_ASPECT, 2);
-                mob.setItemSlot(EquipmentSlot.MAINHAND, blade);
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_PLAYFUL_CLOUD.get()));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
             }
             case SUKUNA_HEIAN -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xC82848));
-                mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
-                mob.setItemSlot(EquipmentSlot.LEGS, createDyedArmor(Items.LEATHER_LEGGINGS, 0x14080E));
-                ItemStack blade = new ItemStack(Items.NETHERITE_SWORD);
-                blade.enchant(Enchantments.SHARPNESS, 5);
-                blade.enchant(Enchantments.FIRE_ASPECT, 2);
-                mob.setItemSlot(EquipmentSlot.MAINHAND, blade);
-                mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_KAMUTOKE.get()));
+                mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.NETHERITE_SWORD));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
             }
-            case URAUME -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xF0F4F8));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x3A1A28));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BLUE_ICE));
+            case YUTA -> {
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_SPLIT_SOUL_KATANA.get()));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
             }
-            case KENJAKU -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x1E1828));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x52367A));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_PRISON_REALM.get()));
-                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
-            }
-            case AGITO -> {
-                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
-                mob.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 24000, 0, false, false));
-            }
-            case CHOSO -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x1A1014));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x4E1232));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.REDSTONE));
-                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 1, false, false));
+            case MAKI -> {
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_SPLIT_SOUL_KATANA.get()));
+                mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(REG_DRAGON_BONE.get()));
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
             }
             case KASHIMO -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x70EFFF));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF0F4F8));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_KAMUTOKE.get()));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
             }
+            case KENJAKU -> mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_PRISON_REALM.get()));
+            case URAUME -> mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BLUE_ICE));
             case NAOYA -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0xE8D8A8));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0xF5F2EB));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(REG_DRAGON_BONE.get()));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 3, false, false));
             }
-            case TRANSFIGURED_HUMAN -> {
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x5A2E78));
-                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
-            }
-            case BLOOD_CURSE -> {
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x6E0B1A));
-                mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD));
-            }
-            case CURSED_WOMB -> {
-                mob.setItemSlot(EquipmentSlot.HEAD, createDyedArmor(Items.LEATHER_HELMET, 0x2F0D4A));
-                mob.setItemSlot(EquipmentSlot.CHEST, createDyedArmor(Items.LEATHER_CHESTPLATE, 0x4A186E));
-            }
+            case AGITO -> mob.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 24000, 0, false, false));
+            case TRANSFIGURED_HUMAN -> mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 2, false, false));
             default -> { }
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -5051,6 +5294,14 @@ public class GojoJJKMod {
     }
 
     private static void dropCurseLoot(ServerLevel level, LivingEntity dead, CurseType type) {
+        // Every curse drops Cursed Shards for survival crafting!
+        dead.spawnAtLocation(new ItemStack(REG_CURSED_SHARD.get(), type.isBoss ? (3 + RANDOM.nextInt(3)) : (1 + RANDOM.nextInt(2))));
+        if (type == CurseType.YUTA || type == CurseType.MAKI) {
+            dead.spawnAtLocation(new ItemStack(REG_SPLIT_SOUL_KATANA.get(), 1));
+            dead.spawnAtLocation(new ItemStack(REG_CURSED_CHEST.get(), 1));
+            dead.spawnAtLocation(new ItemStack(Items.DIAMOND, 4));
+            return;
+        }
         if (type == CurseType.SUKUNA_HEIAN) {
             dead.spawnAtLocation(new ItemStack(REG_CURSED_CHEST.get(), 2));
             dead.spawnAtLocation(new ItemStack(Items.NETHER_STAR, 2));
@@ -5119,7 +5370,7 @@ public class GojoJJKMod {
     // HÀM VẼ ĐỒ HỌA 3D TỐI ƯU
     // ========================================================================
 
-    private static void sendVfx(ServerLevel level, int kind, Vec3 p1, Vec3 p2,
+    static void sendVfx(ServerLevel level, int kind, Vec3 p1, Vec3 p2,
                                 float r1, float r2, int colorRgb, int coreRgb, int durationTicks) {
         GojoVfxPacket pkt = new GojoVfxPacket(kind, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z,
                 r1, r2, colorRgb, coreRgb, durationTicks);
@@ -5293,6 +5544,19 @@ public class GojoJJKMod {
                                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                                     String v = StringArgumentType.getString(ctx, "vessel").toLowerCase();
                                     switchVesselForm(p, v.startsWith("s") ? 1 : 0);
+                                    return 1;
+                                })))
+                        .then(Commands.literal("map")
+                                .then(Commands.argument("dest", StringArgumentType.word()).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    String dest = StringArgumentType.getString(ctx, "dest").toLowerCase();
+                                    switch (dest) {
+                                        case "shibuya" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SHIBUYA);
+                                        case "jujutsu", "school", "dojo" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_JUJUTSU_HIGH);
+                                        case "shinjuku" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SHINJUKU);
+                                        case "shrine", "mieu" -> JjkMapBuilder.warpToMap(p, JjkMapBuilder.MAP_SHRINE);
+                                        default -> JjkMapBuilder.returnHome(p);
+                                    }
                                     return 1;
                                 })))
                         .then(Commands.literal("story")
@@ -5485,6 +5749,8 @@ public class GojoJJKMod {
             case "sukuna" -> CurseType.SUKUNA;
             case "heian", "sukuna_heian" -> CurseType.SUKUNA_HEIAN;
             case "mahoraga" -> CurseType.MAHORAGA;
+            case "yuta" -> CurseType.YUTA;
+            case "maki" -> CurseType.MAKI;
             case "agito" -> CurseType.AGITO;
             case "uraume" -> CurseType.URAUME;
             case "choso" -> CurseType.CHOSO;
