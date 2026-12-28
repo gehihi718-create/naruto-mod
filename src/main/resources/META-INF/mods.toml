@@ -4,12 +4,12 @@ license="MIT"
 
 [[mods]]
 modId="gojojjk"
-version="11.0.0"
-displayName="JJK: Gojo • Sukuna • Yuta • Toji v11.0"
+version="12.0.0"
+displayName="JJK v12.0 Studio Anime Remaster"
 logoFile="gojo_logo.png"
 logoBlur=false
 authors="Honored One Dev"
-description="""JJK v11.0.0 Ultimate Edition: 4-Legend Quartet art (pack.png & 1024x512 banner), 4th Playable Character Toji Fushiguro (5 3D skills, CT Burnout immunity, -50% CE), 10 Playable JJK Maps (+Tomb of the Star & Shinjuku Rooftop), Cursed Energy Elixir (full HP/CE + clear Burnout), Instant Crop Replant, 5 Solo AI Allies, fixed 4-bit Skill Tree, and single-JAR release!"""
+description="""JJK v12.0.0 Studio Anime Remaster: Real painterly MAPPA-style key art (pack.png, 1024x512 banner, 6 cut-ins, 10 map paintings, energy-core orbs), cel-shaded 21 entity skins, 3-pass Black Flash dark core VFX, helical plasma beams, rotating magic circles, 3D floating damage popups, anime comic impact frames, Left-Click 3-Hit Cursed Combo, Perfect Dodge, boss ground telegraphs, and 1-Click Quick Duel!"""
 
 [[dependencies.gojojjk]]
     modId="forge"

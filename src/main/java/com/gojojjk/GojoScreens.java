@@ -84,7 +84,7 @@ public class GojoScreens {
     }
 
     // ========================================================================
-    // 1. BẢNG ĐIỀU KHIỂN JJK v11.0 (M) — 6 TAB ULTIMATE EDITION
+    // 1. BẢNG ĐIỀU KHIỂN JJK v12.0 (M) — STUDIO ANIME REMASTER
     // ========================================================================
 
     public static class GojoMenuScreen extends Screen {
@@ -155,7 +155,7 @@ public class GojoScreens {
         };
 
         public GojoMenuScreen() {
-            super(Component.literal("JJK Command Menu v11.0"));
+            super(Component.literal("JJK Command Menu v12.0"));
         }
 
         @Override public boolean isPauseScreen() { return true; }
@@ -189,9 +189,9 @@ public class GojoScreens {
 
             // Header with HD Logo
             g.blit(LOGO_TEX, px + 8, py + 6, 18, 18, 0.0F, 0.0F, 512, 512, 512, 512);
-            String title = toji ? "§a§lJJK v11.0 • §fTOJI FUSHIGURO"
-                    : (yuta ? "§d§lJJK v11.0 • §eYUTA & RIKA"
-                    : (sukuna ? "§c§lJJK v11.0 • §4RYOMEN SUKUNA" : "§b§lJJK v11.0 • §fSATORU GOJO"));
+            String title = toji ? "§a§lJJK v12.0 • §fTOJI FUSHIGURO"
+                    : (yuta ? "§d§lJJK v12.0 • §eYUTA & RIKA"
+                    : (sukuna ? "§c§lJJK v12.0 • §4RYOMEN SUKUNA" : "§b§lJJK v12.0 • §fSATORU GOJO"));
             g.drawString(font, title, px + 30, py + 11, 0xFFFFFF, true);
             g.drawString(font, "§8[M] Đóng", px + PANEL_W - 68, py + 11, 0x94A3B8, false);
 
@@ -284,12 +284,12 @@ public class GojoScreens {
         }
 
         private void renderArenaTab(GuiGraphics g, int px, int by, int mx, int my) {
-            int mw = (PANEL_W - 20 - 8) / 3, mh = 34;
-            String[] mTitles = {"§6🗼 Tháp Vô Tận", "§5⚔ Shibuya Raid", "§c🔥 Shinjuku 3v1"};
-            String[] mSubs = {"Kỷ lục: Tầng " + GojoJJKMod.ClientHudState.endlessBestFloor, "3 đợt + Rương", "Sukuna+Maho+Agito"};
-            int[] mCols = {0xFFFFD84D, 0xFFB83BFF, 0xFFFF243C};
-            for (int i = 0; i < 3; i++) {
-                int x = px + 10 + i * (mw + 4);
+            int mw = (PANEL_W - 20 - 9) / 4, mh = 34;
+            String[] mTitles = {"§b⚡ Đấu Nhanh", "§6🗼 Tháp Vô Tận", "§5⚔ Shibuya", "§c🔥 Shinjuku"};
+            String[] mSubs = {"1-Click Map+Boss", "Kỷ lục: T" + GojoJJKMod.ClientHudState.endlessBestFloor, "3 đợt + Rương", "3v1 Raid"};
+            int[] mCols = {0xFF2CE8FF, 0xFFFFD84D, 0xFFB83BFF, 0xFFFF243C};
+            for (int i = 0; i < 4; i++) {
+                int x = px + 10 + i * (mw + 3);
                 drawCard(g, x, by, mw, mh, inRect(mx, my, x, by, mw, mh), false, mCols[i], 0xDD0B1424);
                 g.drawCenteredString(font, mTitles[i], x + mw / 2, by + 7, 0xFFFFFF);
                 g.drawCenteredString(font, "§7" + mSubs[i], x + mw / 2, by + 20, 0xCBD5E1);
@@ -474,10 +474,10 @@ public class GojoScreens {
                     sendMenu(GojoJJKMod.MENU_STOP_CHALLENGE, 0, ""); playClick(); this.onClose(); return true;
                 }
             } else if (tab == 2) {
-                int mw = (PANEL_W - 20 - 8) / 3;
-                int[] mActs = {GojoJJKMod.MENU_START_ENDLESS, GojoJJKMod.MENU_START_SHIBUYA, GojoJJKMod.MENU_START_SHINJUKU};
-                for (int i = 0; i < 3; i++) {
-                    if (inRect(mx, my, px + 10 + i * (mw + 4), by, mw, 34)) { sendMenu(mActs[i], 0, ""); playChime(0.95F); this.onClose(); return true; }
+                int mw = (PANEL_W - 20 - 9) / 4;
+                int[] mActs = {GojoJJKMod.MENU_QUICK_DUEL, GojoJJKMod.MENU_START_ENDLESS, GojoJJKMod.MENU_START_SHIBUYA, GojoJJKMod.MENU_START_SHINJUKU};
+                for (int i = 0; i < 4; i++) {
+                    if (inRect(mx, my, px + 10 + i * (mw + 3), by, mw, 34)) { sendMenu(mActs[i], 0, ""); playChime(i == 0 ? 1.35F : 0.95F); this.onClose(); return true; }
                 }
                 int cols = 5, bw = (PANEL_W - 20 - 16) / cols, bh = 25, sy = by + 51;
                 for (int i = 0; i < BOSS_LIST.length; i++) {

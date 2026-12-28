@@ -144,10 +144,10 @@ import java.util.function.Supplier;
 public class GojoJJKMod {
 
     public static final String MODID = "gojojjk";
-    private static final String PROTOCOL_VERSION = "110";
+    private static final String PROTOCOL_VERSION = "120";
 
     public static final SimpleChannel NETWORK = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MODID, "hud_sync_v110"),
+            new ResourceLocation(MODID, "hud_sync_v120"),
             () -> PROTOCOL_VERSION,
             PROTOCOL_VERSION::equals,
             PROTOCOL_VERSION::equals
@@ -210,6 +210,7 @@ public class GojoJJKMod {
     static final int MENU_QUICK_FORGE = 27;
     static final int MENU_UPGRADE_TREE = 28;
     static final int MENU_SUMMON_ALLY = 29;
+    static final int MENU_QUICK_DUEL = 30;
 
     // Định danh kỹ năng & trang bị Satoru Gojo v5.0
     private static final String SKILL_LIMITLESS = "limitless_catalyst";
@@ -603,6 +604,9 @@ public class GojoJJKMod {
     // Trạng thái người chơi (An toàn đa luồng)
     private static final Map<UUID, Integer> PLAYER_CE = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> PLAYER_LIMITLESS_MODE = new ConcurrentHashMap<>(); // 0..4
+    private static final Map<UUID, Integer> PLAYER_COMBO_STEP = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PLAYER_COMBO_EXPIRE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PLAYER_COMBO_CD = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> PLAYER_DOMAIN_MODE = new ConcurrentHashMap<>(); // 0=Std, 1=0.2s, 2=Basketball
     private static final Map<UUID, Integer> PLAYER_VESSEL_FORM = new ConcurrentHashMap<>(); // 0=Gojo, 1=Sukuna
     private static final Map<UUID, PlayerShrineTask> ACTIVE_PLAYER_SHRINES = new ConcurrentHashMap<>();
@@ -1380,6 +1384,8 @@ public class GojoJJKMod {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 10, false, false));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 4, false, false));
             spawnShockwave(level, target.position().add(0, 1.2, 0), PARTICLE_MAHORAGA_GOLD, 0.5, 4.8, 6);
+            sendVfx(level, GojoVfxRenderer.VFX_DAMAGE_POPUP, target.position().add(0, target.getBbHeight() + 0.9, 0),
+                    Vec3.ZERO, 0.0F, 0.0F, 0xFFD84D, 4, 28);
             level.playSound(null, target.getX(), target.getY(), target.getZ(),
                     SoundEvents.SHIELD_BREAK, SoundSource.PLAYERS, 1.35F, 0.75F);
             level.playSound(null, target.getX(), target.getY(), target.getZ(),
@@ -1444,6 +1450,14 @@ public class GojoJJKMod {
         }
 
         target.hurt(level.damageSources().magic(), Math.max(1.0F, finalDmg));
+
+        // 3D Floating Anime Damage Number Popup!
+        boolean isStag = tracker != null && tracker.staggeredUntil > now;
+        int popColor = isStag ? 0xFFD84D : (DMG_TYPE_PURPLE.equals(damageType) ? 0xC084FC : (DMG_TYPE_RED.equals(damageType) ? 0xFF4D6A : 0x38E8FF));
+        double jx = (RANDOM.nextDouble() - 0.5) * 0.9, jz = (RANDOM.nextDouble() - 0.5) * 0.9;
+        sendVfx(level, GojoVfxRenderer.VFX_DAMAGE_POPUP,
+                target.position().add(jx, target.getBbHeight() + 0.4, jz),
+                Vec3.ZERO, Math.max(1.0F, finalDmg), 0.0F, popColor, isStag ? 1 : 0, 22);
 
         if (attacker != null) {
             addComboScore(attacker, DMG_TYPE_PURPLE.equals(damageType) ? 20 : 10);
@@ -1725,11 +1739,28 @@ public class GojoJJKMod {
                     syncHudToClient(player, FLASH_NONE, 0);
                 }
                 case MENU_SUMMON_ALLY -> JjkSurvivalQoL.summonAlly(player, str);
+                case MENU_QUICK_DUEL -> startQuickDuel(player);
                 default -> { }
             }
         } catch (Exception e) {
             System.err.println("[GojoJJKMod] Lỗi handleMenuAction: " + e.getMessage());
         }
+    }
+
+    private static void startQuickDuel(ServerPlayer player) {
+        int mapId = 1 + RANDOM.nextInt(10);
+        JjkMapBuilder.warpToMap(player, mapId);
+        ServerLevel arena = player.server.overworld();
+        player.setHealth(player.getMaxHealth());
+        setCE(player, getMaxCE(player));
+        CT_BURNOUT_UNTIL.remove(player.getUUID());
+        CurseType[] pool = {CurseType.SUKUNA, CurseType.TOJI, CurseType.MAHORAGA, CurseType.JOGO,
+                CurseType.KENJAKU, CurseType.KASHIMO, CurseType.YUTA, CurseType.MAKI, CurseType.CHOSO, CurseType.URAUME};
+        CurseType boss = pool[RANDOM.nextInt(pool.length)];
+        spawnCurse(arena, player, boss, true);
+        sendTitle(player, "§e§l⚡ ĐẤU NHANH! ⚡", "§fĐối thủ: " + boss.displayName + " §7(Map #" + mapId + ")", 4, 44, 10);
+        arena.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.2F, 1.0F);
+        syncHudToClient(player, FLASH_CLASH, 18, CUTSCENE_NONE, 0, 0.55F, 0.16F);
     }
 
     @SubscribeEvent
@@ -1745,8 +1776,8 @@ public class GojoJJKMod {
                 data.putInt(NBT_GRADE, 1);
                 giveIfMissing(player, createGojoItem(SKILL_LIMITLESS), SKILL_LIMITLESS);
 
-                sendTitle(player, "§a§lJJK v11.0 ULTIMATE EDITION", "§fBấm §e[M] §fMenu • 4 Nhân Vật • 10 Bản Đồ • Thánh Thủy • Đồng Minh Solo", 10, 58, 15);
-                player.sendSystemMessage(Component.literal("§a§l[JJK v11.0] §fBấm §e[M] §fđể mở Bảng Điều Khiển (Gojo / Sukuna / Yuta / Toji, 10 Bản Đồ, Thánh Thủy, Cây Kỹ Năng, Đồng Minh Solo)!"));
+                sendTitle(player, "§d§lJJK v12.0 STUDIO REMASTER", "§fĐồ họa Anime Studio • Combo 3 Đòn • Thuấn Tránh • Đấu Nhanh [M]", 10, 58, 15);
+                player.sendSystemMessage(Component.literal("§d§l[JJK v12.0] §fBấm §e[M] §fMenu • §eĐánh thường 3 nhịp §fCombo Chú Thuật • §e[X] §fThuấn Tránh Hoàn Hảo!"));
             }
             JjkSurvivalQoL.applyHealthUpgrade(player);
             setCE(player, getMaxCE(player));
@@ -2450,8 +2481,24 @@ public class GojoJJKMod {
                 0.28F, 0.28F, blinkCol, tojiBlink ? 0xE2E8F0 : (yutaBlink ? 0xFFD84D : 0xFFFFFF), 10);
         sendVfx(level, GojoVfxRenderer.VFX_RING, dest.add(0, 0.2, 0), Vec3.ZERO,
                 0.4F, 3.2F, blinkCol, tojiBlink ? 0xE2E8F0 : (yutaBlink ? 0xFFD84D : 0xFFFFFF), 12);
+        // Check Perfect Dodge against any nearby charging Boss!
+        boolean perfectDodge = false;
+        for (LivingEntity b : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(10.0), e -> e != player && e.isAlive())) {
+            BossTracker bt = ACTIVE_CURSES.get(b.getUUID());
+            if (bt != null && bt.charging) {
+                perfectDodge = true;
+                break;
+            }
+        }
         player.teleportTo(dest.x, dest.y, dest.z);
         player.fallDistance = 0.0F;
+        if (perfectDodge) {
+            setCE(player, Math.min(getMaxCE(player), getCE(player) + 60));
+            SKILL_COOLDOWNS.remove(player.getUUID());
+            sendVfx(level, GojoVfxRenderer.VFX_DAMAGE_POPUP, dest.add(0, 2.3, 0), Vec3.ZERO, 0.0F, 0.0F, 0x2CE8FF, 3, 28);
+            level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.65F);
+            sendTitle(player, "§b§l★ THUẤN TRÁNH HOÀN HẢO! ★", "§e+60 CE & Xóa sạch Hồi Chiêu!", 2, 28, 8);
+        }
         level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, tojiBlink ? 1.25F : (yutaBlink ? 1.45F : (sukunaBlink ? 0.9F : 1.6F)));
         syncHudToClient(player, tojiBlink ? FLASH_RCT : (yutaBlink ? FLASH_CHANT : (sukunaBlink ? FLASH_RED : FLASH_INFINITY)), 8, CUTSCENE_NONE, 0, 0.22F, 0.24F);
     }
@@ -3737,8 +3784,64 @@ public class GojoJJKMod {
 
     @SubscribeEvent
     public void onAttackEntity(AttackEntityEvent event) {
-        if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer sp) {
-            PARRY_WINDOW_UNTIL.put(sp.getUUID(), sp.serverLevel().getGameTime() + 6L);
+        if (event.getEntity().level().isClientSide() || !(event.getEntity() instanceof ServerPlayer sp)) {
+            return;
+        }
+        ServerLevel level = sp.serverLevel();
+        long now = level.getGameTime();
+        UUID uid = sp.getUUID();
+        PARRY_WINDOW_UNTIL.put(uid, now + 6L);
+
+        // Visceral 3-Hit Anime Cursed Melee Combo (Left-Click with Limitless, Cursed Weapons, or Toji!)
+        if (!(event.getTarget() instanceof LivingEntity target) || !target.isAlive()) return;
+        ItemStack held = sp.getMainHandItem();
+        boolean comboAllowed = isTojiForm(sp) || SKILL_LIMITLESS.equals(getSkillId(held))
+                || held.getItem() instanceof JjkCursedWeaponItem;
+        if (!comboAllowed || now < PLAYER_COMBO_CD.getOrDefault(uid, 0L)) return;
+
+        int prev = now <= PLAYER_COMBO_EXPIRE.getOrDefault(uid, 0L) ? PLAYER_COMBO_STEP.getOrDefault(uid, 0) : 0;
+        int step = (prev % 3) + 1;
+        PLAYER_COMBO_STEP.put(uid, step);
+        PLAYER_COMBO_EXPIRE.put(uid, now + 35L);
+        PLAYER_COMBO_CD.put(uid, now + 6L);
+
+        int vf = getVesselForm(sp);
+        int col = vf == 3 ? 0x34D399 : (vf == 2 ? 0xFF66B8 : (vf == 1 ? 0xFF1A34 : 0x2CE8FF));
+        float mult = getTotalSkillDamageMultiplier(sp, 1.0F);
+        float yaw = (float) (sp.getYRot() * Math.PI / 180.0);
+        Vec3 hitPos = target.position().add(0, 1.2, 0);
+
+        if (step == 1) {
+            sendVfx(level, GojoVfxRenderer.VFX_SLASH, hitPos, new Vec3(yaw, 0.08, 0), 1.6F, 3.6F, col, 0xFFFFFF, 10);
+            dealJujutsuDamage(level, target, sp, 10.0F * mult, DMG_TYPE_MELEE, false);
+            setCE(sp, Math.min(getMaxCE(sp), getCE(sp) + 12));
+            level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, 1.15F);
+        } else if (step == 2) {
+            sendVfx(level, GojoVfxRenderer.VFX_SLASH, hitPos, new Vec3(yaw, 0.65, 0), 1.8F, 4.0F, col, 0xFFFFFF, 11);
+            dealJujutsuDamage(level, target, sp, 14.0F * mult, DMG_TYPE_MELEE, false);
+            target.setDeltaMovement(target.getDeltaMovement().x * 0.4, 0.58, target.getDeltaMovement().z * 0.4);
+            target.hurtMarked = true;
+            setCE(sp, Math.min(getMaxCE(sp), getCE(sp) + 15));
+            level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0F, 1.35F);
+        } else {
+            boolean blackFlash = RANDOM.nextFloat() < 0.35F;
+            float dmg = (blackFlash ? 28.0F : 19.0F) * mult;
+            sendVfx(level, GojoVfxRenderer.VFX_RING, target.position().add(0, 0.25, 0), Vec3.ZERO, 0.6F, blackFlash ? 7.2F : 5.0F, blackFlash ? 0xFF1A38 : col, 0xFFFFFF, 14);
+            sendVfx(level, GojoVfxRenderer.VFX_SLASH, hitPos, new Vec3(yaw, -0.35, 0), 2.2F, 5.2F, blackFlash ? 0xFF1A38 : col, 0xFFFFFF, 13);
+            if (blackFlash) {
+                sendVfx(level, GojoVfxRenderer.VFX_LIGHTNING, hitPos, Vec3.ZERO, 4.2F, 6.0F, 0xFF1A38, 0x05020A, 14);
+                sendVfx(level, GojoVfxRenderer.VFX_DAMAGE_POPUP, hitPos.add(0, 1.1, 0), Vec3.ZERO, dmg, 0.0F, 0xFF2842, 2, 28);
+                level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 1.2F, 0.72F);
+                syncHudToClient(sp, FLASH_BLACK_FLASH, 14, CUTSCENE_NONE, 0, 0.62F, 0.18F);
+            } else {
+                level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.1F, 0.85F);
+                syncHudToClient(sp, FLASH_NONE, 0, CUTSCENE_NONE, 0, 0.32F, 0.08F);
+            }
+            dealJujutsuDamage(level, target, sp, dmg, DMG_TYPE_MELEE, blackFlash);
+            Vec3 kb = sp.getLookAngle().normalize().scale(1.15);
+            target.setDeltaMovement(kb.x, 0.38, kb.z);
+            target.hurtMarked = true;
+            setCE(sp, Math.min(getMaxCE(sp), getCE(sp) + 22));
         }
     }
 
@@ -4371,6 +4474,8 @@ public class GojoJJKMod {
             } else if (tg.kind == PendingTelegraph.Kind.MACH3_DASH) {
                 BossTracker bt = ACTIVE_CURSES.get(boss.getUUID());
                 if (bt != null) bt.charging = true;
+                sendVfx(tg.level, GojoVfxRenderer.VFX_TELEGRAPH, boss.position().add(0, 0.12, 0), Vec3.ZERO,
+                        5.5F, 5.5F, 0xFF1A38, 0xFFD84D, 28);
                 Vec3 dashDir = tg.targetPos.subtract(boss.position());
                 Vec3 norm = dashDir.lengthSqr() > 0.001 ? dashDir.normalize() : new Vec3(1, 0, 0);
                 sendVfx(tg.level, GojoVfxRenderer.VFX_BEAM, boss.position().add(0, 1.0, 0), tg.targetPos.add(0, 1.0, 0),
@@ -6667,6 +6772,10 @@ public class GojoJJKMod {
                 flashType = msg.flashType;
                 flashTicks = msg.flashTicks;
                 flashMaxTicks = msg.flashTicks;
+                if (msg.flashType == FLASH_BLACK_FLASH || msg.flashType == FLASH_PURPLE) {
+                    int impCol = (msg.flashType == FLASH_BLACK_FLASH) ? 0xFF1A38 : 0xB83BFF;
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> GojoCameraEffects.addImpactFrame(2, impCol));
+                }
             }
             if (msg.cutsceneType != CUTSCENE_NONE && msg.cutsceneTicks > 0) {
                 cutsceneType = msg.cutsceneType;
@@ -6757,7 +6866,7 @@ public class GojoJJKMod {
 
         @SubscribeEvent
         public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerAboveAll("gojo_anime_hud_v110", (gui, g, partialTick, width, height) -> {
+            event.registerAboveAll("gojo_anime_hud_v120", (gui, g, partialTick, width, height) -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui || !ClientHudState.synced) {
                     return;

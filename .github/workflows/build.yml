@@ -47,7 +47,7 @@ jobs:
           sed -i 's/^mod_id=.*/mod_id=gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_group_id=.*/mod_group_id=com.gojojjk/' mdk_temp/gradle.properties
           sed -i 's/^mod_name=.*/mod_name=JJK Satoru Gojo Mod/' mdk_temp/gradle.properties
-          sed -i 's/^mod_version=.*/mod_version=11.0.0/' mdk_temp/gradle.properties
+          sed -i 's/^mod_version=.*/mod_version=12.0.0/' mdk_temp/gradle.properties
 
       - name: Build Jar
         working-directory: mdk_temp
@@ -119,7 +119,7 @@ jobs:
           rm -rf dist
           mkdir -p dist
           JAR_FILE=$(ls mdk_temp/build/libs/*.jar | grep -v -E 'sources|javadoc' | head -n 1)
-          cp "$JAR_FILE" dist/GojoJJK-1.20.1-v11.0.0.jar
+          cp "$JAR_FILE" dist/GojoJJK-1.20.1-v12.0.0.jar
           COUNT=$(ls -1 dist/*.jar | wc -l)
           echo "Single JAR count: $COUNT"
           test "$COUNT" -eq 1
@@ -128,8 +128,8 @@ jobs:
       - name: Upload single JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GojoJJK-1.20.1-v11.0.0
-          path: dist/GojoJJK-1.20.1-v11.0.0.jar
+          name: GojoJJK-1.20.1-v12.0.0
+          path: dist/GojoJJK-1.20.1-v12.0.0.jar
 
       - name: Publish single-file GitHub Release
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
@@ -137,8 +137,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release delete v11.0.0 --yes --cleanup-tag || true
-          gh release create v11.0.0 dist/GojoJJK-1.20.1-v11.0.0.jar \
-            --title "JJK v11.0.0 Ultimate Edition (1 file .jar duy nhất)" \
-            --notes "Tải ĐÚNG 1 FILE **GojoJJK-1.20.1-v11.0.0.jar** bỏ vào thư mục mods/ (Minecraft Forge 1.20.1)." \
+          gh release delete v12.0.0 --yes --cleanup-tag || true
+          gh release create v12.0.0 dist/GojoJJK-1.20.1-v12.0.0.jar \
+            --title "JJK v12.0.0 Studio Anime Remaster (1 file .jar duy nhất)" \
+            --notes "Tải ĐÚNG 1 FILE **GojoJJK-1.20.1-v12.0.0.jar** bỏ vào thư mục mods/ (Minecraft Forge 1.20.1)." \
             --latest

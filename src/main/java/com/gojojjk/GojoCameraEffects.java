@@ -10,7 +10,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Client-only camera juice (trauma shake, dynamic FOV zoom, anime speedlines) & GUI bridge.
+ * Client-only camera juice (trauma shake, dynamic FOV zoom, anime speedlines, impact frames) & GUI bridge.
  */
 @Mod.EventBusSubscriber(modid = GojoJJKMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public class GojoCameraEffects {
@@ -19,6 +19,8 @@ public class GojoCameraEffects {
     private static float fovOffset = 0.0F;
     private static int speedlineTicks = 0;
     private static int speedlineColor = 0x2CE8FF;
+    private static int impactFrameTicks = 0;
+    private static int impactColor = 0xFF1A38;
 
     public static void addShake(float amount) {
         if (amount <= 0.0F) {
@@ -40,6 +42,14 @@ public class GojoCameraEffects {
         }
         speedlineTicks = Math.max(speedlineTicks, ticks);
         speedlineColor = rgb & 0x00FFFFFF;
+    }
+
+    public static void addImpactFrame(int ticks, int rgb) {
+        if (ticks <= 0) {
+            return;
+        }
+        impactFrameTicks = Math.max(impactFrameTicks, ticks);
+        impactColor = rgb & 0x00FFFFFF;
     }
 
     public static void openScreen(int screenId, int arg1, int arg2) {
@@ -74,6 +84,9 @@ public class GojoCameraEffects {
         if (speedlineTicks > 0) {
             speedlineTicks--;
         }
+        if (impactFrameTicks > 0) {
+            impactFrameTicks--;
+        }
     }
 
     @SubscribeEvent
@@ -103,21 +116,34 @@ public class GojoCameraEffects {
     }
 
     public static void renderSpeedlines(GuiGraphics g, int w, int h) {
+        if ((GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_NO_FLASH) != 0) {
+            return;
+        }
+        // High-contrast 2-tick anime comic impact frame
+        if (impactFrameTicks > 0) {
+            boolean whiteFrame = (impactFrameTicks % 2 == 0);
+            int bg = whiteFrame ? 0x6606030C : 0x55FFFFFF;
+            int border = (0xE6 << 24) | (whiteFrame ? impactColor : 0x050209);
+            g.fill(0, 0, w, h, bg);
+            int bw = Math.max(8, w / 64);
+            g.fill(0, 0, w, bw, border);
+            g.fill(0, h - bw, w, h, border);
+            g.fill(0, 0, bw, h, border);
+            g.fill(w - bw, 0, w, h, border);
+        }
+
         boolean clashing = (GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_BEAM_CLASH) != 0;
         if (speedlineTicks <= 0 && !clashing) {
             return;
         }
-        if ((GojoJJKMod.ClientHudState.flags & GojoJJKMod.FLAG_NO_FLASH) != 0) {
-            return;
-        }
         long frame = System.currentTimeMillis() / 42L;
-        int alpha = clashing ? 115 : Math.min(130, speedlineTicks * 11);
+        int alpha = clashing ? 120 : Math.min(140, speedlineTicks * 12);
         int rgb = clashing ? (((frame & 1L) == 0L) ? 0xB83BFF : 0xFF2842) : speedlineColor;
         int col = (alpha << 24) | rgb;
-        int white = (Math.min(200, alpha + 35) << 24) | 0xFFFFFF;
+        int white = (Math.min(220, alpha + 45) << 24) | 0xFFFFFF;
         int cx = w / 2;
         int cy = h / 2;
-        int count = 22;
+        int count = 24;
 
         for (int i = 0; i < count; i++) {
             double ang = (Math.PI * 2.0 * i) / count + ((frame * 37 + i * 19) % 100) * 0.0022;
@@ -129,7 +155,6 @@ public class GojoCameraEffects {
             int sy = cy + Math.round(sin * h * rIn * 0.68F);
             int ex = cx + Math.round(cos * reach);
             int ey = cy + Math.round(sin * reach);
-            // Draw crisp segmented speed streak radiating outward
             int steps = 4;
             for (int s = 0; s < steps; s++) {
                 float u = s / (float) steps;
